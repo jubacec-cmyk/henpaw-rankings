@@ -16,6 +16,10 @@
   h1 a.glass { display:inline-flex; vertical-align:middle; margin-left:8px; padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--accent); }
   h2.page { margin:0 0 4px; font-size:21px; }
   h2.section { margin-top:28px; }
+  table.setups td { vertical-align:middle; padding:12px; }
+  table.setups .note { color:var(--muted); font-size:12.5px; display:block; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .tile .setup { margin-top:8px; font-size:14px; }
   .tile .setup small, .tile .note { color:var(--muted); font-size:12.5px; display:block; }
   .tile dl { margin:10px 0 0; display:grid; grid-template-columns:1fr auto; gap:2px 8px; font-size:12.5px; color:var(--muted); }
@@ -39,9 +43,8 @@
   .tile .count b { font-variant-numeric:tabular-nums; }
   .tile.none { color:var(--muted); }
   .tile .key.title-key { color:#e8850c; }
-  .ranks { display:flex; flex-wrap:wrap; gap:8px 28px; margin-bottom:14px; }
-  .ranks div { font-size:13px; color:var(--muted); }
-  .ranks b { display:block; font-size:20px; color:var(--text); font-variant-numeric:tabular-nums; }
+  .panel-head h2 .spec { font-size:14px; font-weight:600; background:#14171c; border-radius:6px; padding:3px 8px; margin-left:10px; vertical-align:middle; }
+  .panel-head h2 .rating { margin-left:12px; font-variant-numeric:tabular-nums; color:var(--accent); }
   .legend { font-size:12.5px; color:var(--muted); margin-top:12px; }
   .legend span { color:#e8850c; font-weight:700; }
   .sub { color:var(--muted); margin:0 0 20px; }
@@ -94,7 +97,12 @@
     <p><a href="#rankings">&larr; Back to the rankings</a></p>
     <h2 class="page">0.1% title breakdown</h2>
     <p class="sub" id="title-sub">Loading…</p>
-    <div class="grid" id="title-points"></div>
+    <div class="wrap">
+      <table class="setups">
+        <thead><tr><th>Where in title range</th><th class="num">Rating</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th></tr></thead>
+        <tbody id="title-points"></tbody>
+      </table>
+    </div>
     <h2 class="page section">Top keys in the region</h2>
     <p class="sub" id="top-sub"></p>
     <div class="grid" id="title-top"></div>
@@ -126,6 +134,9 @@
 <script>
 const PAGE = 100;
 const ROLES = ["TANK", "HEALER", "DAMAGE"];
+const CLASS_COLORS = { "Death Knight": "#C41E3A", "Demon Hunter": "#A330C9", "Druid": "#FF7C0A", "Evoker": "#33937F",
+  "Hunter": "#AAD372", "Mage": "#3FC7EB", "Monk": "#00FF98", "Paladin": "#F48CBA", "Priest": "#FFFFFF", "Rogue": "#FFF468",
+  "Shaman": "#0070DD", "Warlock": "#8788EE", "Warrior": "#C69B6D" };
 const $ = id => document.getElementById(id);
 let index = null, current = null, shown = PAGE;
 
@@ -213,17 +224,7 @@ function panelHead(title, sub) {
 function showCharacter(entry) {
   const [name, realm, best, rating, specId, rank, classRank, roleRank] = entry;
   const spec = index.specs[specId] || {};
-  const totals = index.rank_totals || { all: 0, class: {}, role: {} };
   const titleLevels = index.title_levels || {};
-  const roleNames = { TANK: "Tank", HEALER: "Healer", DAMAGE: "Damage" };
-  const ranks = el("div", "ranks");
-  const stat = (value, text) => { const d = el("div"); d.append(el("b", null, value), text); ranks.append(d); };
-  if (rating != null) {
-    stat(rating.toLocaleString(), "rating");
-    stat("#" + rank.toLocaleString(), "in the US, of " + totals.all.toLocaleString());
-    if (spec.class) stat("#" + classRank.toLocaleString(), "among " + spec.class + "s, of " + (totals.class[spec.class] || 0).toLocaleString());
-    if (spec.role) stat("#" + roleRank.toLocaleString(), "among " + roleNames[spec.role].toLowerCase() + " players, of " + (totals.role[spec.role] || 0).toLocaleString());
-  }
   const grid = el("div", "grid");
   for (const d of index.dungeons) {
     const run = best[d.id];
@@ -246,8 +247,16 @@ function showCharacter(entry) {
     grid.append(tile);
   }
   const legend = el("div", "legend");
-  legend.append(el("span", null, "Orange"), " key level = a title-level key: at or above the key most players at the 0.1% cutoff have in that dungeon.");
-  $("panel").replaceChildren(panelHead(name, " " + realmName(realm) + (spec.name ? " \u00b7 " + spec.name + " " + spec.class : "")), ranks, grid, legend);
+  legend.append(el("span", null, "Orange"), " = key most players at the .1% cutoff have.");
+  const head = panelHead(name, " " + realmName(realm));
+  const h2 = head.querySelector("h2");
+  if (spec.name) {
+    const tag = el("span", "spec", spec.name + " " + spec.class);
+    tag.style.color = CLASS_COLORS[spec.class] || "#fff";
+    h2.append(tag);
+  }
+  if (rating != null) h2.append(el("span", "rating", rating.toLocaleString()));
+  $("panel").replaceChildren(head, grid, legend);
   $("panel").hidden = false;
 }
 
@@ -306,25 +315,24 @@ async function loadTitle() {
       t.spots.toLocaleString() + " sits at " + t.cutoff_rating.toLocaleString() + "."
     : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
-    " Each tile shows the most common key setups among the " + t.points[0].players + " title players nearest that point.";
-  const points = $("title-points");
-  points.replaceChildren();
+    " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point.";
+  const body = $("title-points");
+  body.replaceChildren();
   for (const p of t.points) {
-    const tile = el("div", "tile");
-    tile.append(el("h3", null, p.label), el("span", "note", p.note), el("div", "key", p.rating.toLocaleString()),
-      el("div", "time", "rating, title rank #" + p.rank));
-    for (const s of p.setups) {
-      const row = el("div", "setup", setupText(s.keys));
-      row.append(el("small", null, s.players + " of " + p.players + " players"));
-      tile.append(row);
+    const tr = el("tr");
+    const where = el("td");
+    where.append(el("b", null, p.label), el("span", "note", p.note));
+    tr.append(where, el("td", "num", p.rating.toLocaleString()));
+    for (let i = 0; i < 3; i++) {
+      const s = p.setups[i], td = el("td");
+      if (s) {
+        const chips = el("div", "chips");
+        for (const [level, n] of s.keys) chips.append(el("span", "chip", n + "\u00d7 +" + level));
+        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "% of players here"));
+      } else td.append(el("span", "note", "\u2014"));
+      tr.append(td);
     }
-    const dl = el("dl");
-    for (const d of index.dungeons) {
-      if (p.dungeons[d.id] == null) continue;
-      dl.append(el("dt", null, d.name), el("dd", null, "+" + p.dungeons[d.id]));
-    }
-    tile.append(el("span", "note", "Most common key in each dungeon:"), dl);
-    points.append(tile);
+    body.append(tr);
   }
   $("top-sub").textContent = "The highest timed key in each dungeon. The top-rated character is " + t.top_player.name + "-" +
     realmName(t.top_player.realm) + " at " + t.top_player.rating.toLocaleString() + ".";
