@@ -10,6 +10,7 @@ from . import store
 from .identity import merge_ids
 from .ranking import character_standings, name_shard, rank_runs
 from .resilient import resilient_level_at
+from .title import title_report
 
 
 def main():
@@ -107,6 +108,16 @@ def main():
         with open(os.path.join(args.out, f"dungeon-{dungeon_id}.json"), "w") as f:
             json.dump({"id": dungeon_id, "name": name, "timer_ms": timer_ms,
                        "runs": rows}, f, separators=(",", ":"))
+    report = title_report(characters, dungeons, population=len(label))
+    report["top_runs"] = {
+        str(d): [rows[0]["level"], rows[0]["duration_ms"],
+                 [m["name"] for m in rows[0]["members"]]]
+        for d, rows in published.items() if rows
+    }
+    with open(os.path.join(args.out, "title.json"), "w") as f:
+        json.dump(report, f, separators=(",", ":"), ensure_ascii=False)
+    print(f"title: {report['spots']} spots, cutoff {report['cutoff_rating']}")
+
     # Character lookup files, split by a hash of the lowercased name.
     shards = [[] for _ in range(args.shards)]
     for entry in characters.values():

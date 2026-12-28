@@ -15,6 +15,12 @@
   h1 a.home { color:inherit; text-decoration:none; }
   h1 a.glass { display:inline-flex; vertical-align:middle; margin-left:8px; padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--accent); }
   h2.page { margin:0 0 4px; font-size:21px; }
+  h2.section { margin-top:28px; }
+  .tile .setup { margin-top:8px; font-size:14px; }
+  .tile .setup small, .tile .note { color:var(--muted); font-size:12.5px; display:block; }
+  .tile dl { margin:10px 0 0; display:grid; grid-template-columns:1fr auto; gap:2px 8px; font-size:12.5px; color:var(--muted); }
+  .tile dd { margin:0; font-variant-numeric:tabular-nums; color:var(--text); }
+  .tile .names { font-size:12.5px; color:var(--muted); margin-top:6px; }
   a { color:var(--accent); }
   #lookup { display:flex; gap:8px; margin-bottom:18px; max-width:520px; }
   #lookup button, .panel button { margin-top:0; }
@@ -63,6 +69,7 @@
     <div>
       <h1><a class="home" href="#rankings">Henpaw Rankings</a>
         <a class="glass" href="#lookup" title="Look up a character" aria-label="Look up a character"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
+        <a class="glass" href="#title" title="0.1% title breakdown" aria-label="0.1% title breakdown"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8.5 20h7M10 18h4"/></svg></a>
       </h1>
       <p class="sub" id="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
     </div>
@@ -76,6 +83,15 @@
       <button type="submit">Look up</button>
     </form>
     <section class="panel" id="panel" hidden></section>
+  </div>
+  <div id="view-title" hidden>
+    <p><a href="#rankings">&larr; Back to the rankings</a></p>
+    <h2 class="page">0.1% title breakdown</h2>
+    <p class="sub" id="title-sub">Loading…</p>
+    <div class="grid" id="title-points"></div>
+    <h2 class="page section">Top keys in the region</h2>
+    <p class="sub" id="top-sub"></p>
+    <div class="grid" id="title-top"></div>
   </div>
   <div id="view-rankings">
   <div class="controls">
@@ -244,12 +260,67 @@ async function lookup(text) {
   }
 }
 
+let titleLoaded = false;
+const setupText = keys => keys.map(([level, n]) => n + "\u00d7 +" + level).join(", ");
+
+async function loadTitle() {
+  if (titleLoaded) return;
+  let t;
+  try {
+    t = await (await fetch("data/title.json")).json();
+  } catch (e) {
+    $("title-sub").textContent = "The title breakdown is not available right now.";
+    return;
+  }
+  titleLoaded = true;
+  $("title-sub").textContent = "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " +
+    t.spots.toLocaleString() + " of the " + t.population.toLocaleString() +
+    " US characters seen this season. Each tile shows the most common key setups among the " +
+    t.points[0].players + " title players nearest that point. This is an estimate from leaderboard data, not Blizzard's official cutoff.";
+  const points = $("title-points");
+  points.replaceChildren();
+  for (const p of t.points) {
+    const tile = el("div", "tile");
+    tile.append(el("h3", null, p.label), el("span", "note", p.note), el("div", "key", p.rating.toLocaleString()),
+      el("div", "time", "rating, title rank #" + p.rank));
+    for (const s of p.setups) {
+      const row = el("div", "setup", setupText(s.keys));
+      row.append(el("small", null, s.players + " of " + p.players + " players"));
+      tile.append(row);
+    }
+    const dl = el("dl");
+    for (const d of index.dungeons) {
+      if (p.dungeons[d.id] == null) continue;
+      dl.append(el("dt", null, d.name), el("dd", null, "+" + p.dungeons[d.id]));
+    }
+    tile.append(el("span", "note", "Most common key in each dungeon:"), dl);
+    points.append(tile);
+  }
+  $("top-sub").textContent = "The highest timed key in each dungeon. The top-rated character is " + t.top_player.name + "-" +
+    t.top_player.realm + " at " + t.top_player.rating.toLocaleString() + ".";
+  const top = $("title-top");
+  top.replaceChildren();
+  for (const d of index.dungeons) {
+    const run = t.top_runs[d.id];
+    const tile = el("div", run ? "tile" : "tile none");
+    tile.append(el("h3", null, d.name));
+    if (run) {
+      tile.append(el("div", "key", "+" + run[0]),
+        el("div", "time", clock(run[1]) + (d.timer_ms ? " (" + clock(d.timer_ms - run[1]) + " left)" : "")),
+        el("div", "names", run[2].join(", ")));
+    } else tile.append(el("div", null, "No timed run"));
+    top.append(tile);
+  }
+}
+
 function route() {
-  const lookupView = location.hash === "#lookup";
-  $("view-lookup").hidden = !lookupView;
-  $("view-rankings").hidden = lookupView;
-  $("sub").hidden = lookupView;
-  if (lookupView) $("who").focus();
+  const view = location.hash === "#lookup" ? "lookup" : location.hash === "#title" ? "title" : "rankings";
+  $("view-lookup").hidden = view !== "lookup";
+  $("view-title").hidden = view !== "title";
+  $("view-rankings").hidden = view !== "rankings";
+  $("sub").hidden = view !== "rankings";
+  if (view === "lookup") $("who").focus();
+  if (view === "title") loadTitle();
 }
 
 async function loadDungeon(id) {
