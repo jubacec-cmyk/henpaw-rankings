@@ -134,6 +134,7 @@ function render() {
       if (spec && spec.icon) {
         const img = el("img");
         img.src = spec.icon; img.alt = spec.name + " " + spec.class; img.title = img.alt; img.loading = "lazy";
+        img.addEventListener("error", () => img.remove());
         span.append(img);
       }
       if (r.best.includes(m.id)) span.classList.add("best");
