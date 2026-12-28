@@ -384,8 +384,7 @@ async function loadTitle() {
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
     body.append(tr, detail);
   }
-  $("top-sub").textContent = "The highest timed key in each dungeon. The top-rated character is " + t.top_player.name + "-" +
-    realmName(t.top_player.realm) + " at " + t.top_player.rating.toLocaleString() + ".";
+  $("top-sub").textContent = "The highest timed key in each dungeon.";
   const top = $("title-top");
   top.replaceChildren();
   for (const d of index.dungeons) {
