@@ -299,10 +299,14 @@ async function loadTitle() {
     return;
   }
   titleLoaded = true;
-  $("title-sub").textContent = "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " +
-    t.spots.toLocaleString() + " of the " + t.population.toLocaleString() +
-    " US characters seen this season. Each tile shows the most common key setups among the " +
-    t.points[0].players + " title players nearest that point. This is an estimate from leaderboard data, not Blizzard's official cutoff.";
+  const r = t.raiderio;
+  $("title-sub").textContent = (r
+    ? "Title cutoff rating " + r.rating.toLocaleString() + " with " + r.slots.toLocaleString() + " title slots, the top 0.1% of " +
+      r.population.toLocaleString() + " US characters, per Raider.IO. From this site's own run data, slot " +
+      t.spots.toLocaleString() + " sits at " + t.cutoff_rating.toLocaleString() + "."
+    : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
+      " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
+    " Each tile shows the most common key setups among the " + t.points[0].players + " title players nearest that point.";
   const points = $("title-points");
   points.replaceChildren();
   for (const p of t.points) {

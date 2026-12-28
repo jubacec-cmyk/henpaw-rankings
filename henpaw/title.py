@@ -7,11 +7,14 @@ TITLE_SHARE = 0.001
 WINDOW_SHARE = 0.05   # each percentile point looks at this share of title players
 
 
-def title_report(rated, dungeons, population):
+def title_report(rated, dungeons, population, official=None):
     """rated: [(rating, name, realm, {dungeon_id(str): [level, ms, ...]})], best first.
     dungeons: list of (dungeon_id, name, timer_ms). population: characters seen.
     """
     spots = max(1, math.ceil(population * TITLE_SHARE))
+    if official:  # Raider.IO sees more characters than the leaderboards do
+        spots = max(1, min(int(official["slots"]), len(rated)))
+        population = official["population"]
     title = rated[:spots]
     window = max(5, round(spots * WINDOW_SHARE))
 
@@ -51,6 +54,7 @@ def title_report(rated, dungeons, population):
         "population": population,
         "spots": spots,
         "cutoff_rating": round(title[-1][0], 1),
+        "raiderio": official,
         "points": points,
         "top_player": {
             "name": top_name, "realm": top_realm, "rating": round(top_rating, 1),

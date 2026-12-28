@@ -137,7 +137,10 @@ def main():
         "role": {k: v for k, v in role_seen.items() if k},
     }
 
-    report = title_report([r[:4] for r in rated], dungeons, population=len(label))
+    report = title_report(
+        [r[:4] for r in rated], dungeons, population=len(label),
+        official=store.get_meta(db, f"{args.region}:raiderio_cutoff"),
+    )
     index["title_levels"] = report["points"][0]["dungeons"]
     report["top_runs"] = {
         str(d): [rows[0]["level"], rows[0]["duration_ms"],

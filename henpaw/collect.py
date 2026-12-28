@@ -8,7 +8,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import store
+from . import raiderio, store
 from .blizzard import BlizzardClient
 
 
@@ -149,6 +149,8 @@ def main():
 
     total = db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
     store.set_meta(db, f"{args.region}:season", season)
+    store.set_meta(db, f"{args.region}:raiderio_cutoff",
+                   raiderio.title_cutoff(args.region, season))
     store.set_meta(db, f"{args.region}:updated", int(time.time()))
     print(f"done: {seen} entries read, {total} distinct runs stored")
 
