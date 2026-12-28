@@ -5,10 +5,12 @@ Usage: python -m henpaw.build [--region us] [--db data/runs.sqlite] [--out site/
 import argparse
 import json
 import os
+from collections import Counter
 
 from . import store
 from .identity import merge_ids
 from .ranking import character_standings, name_shard, rank_runs
+from .rating import run_score
 from .resilient import resilient_level_at
 from .title import title_report
 
@@ -32,6 +34,7 @@ def main():
         "season": season,
         "updated": store.get_meta(db, f"{args.region}:updated"),
         "specs": store.get_meta(db, "specs", {}),
+        "realms": store.get_meta(db, "realms", {}),
         "dungeons": [],
     }
     dungeons = db.execute(
@@ -60,11 +63,14 @@ def main():
 
     published = {}
     characters = {}  # id -> [name, realm, {dungeon_id: [level, ms, higher, faster]}]
+    spec_votes = {}  # id -> Counter of spec ids across the character's best runs
     for dungeon_id, name, timer_ms in dungeons:
         runs = load(dungeon_id)
         for cid, (member, level, ms, higher, faster) in character_standings(runs).items():
             entry = characters.setdefault(cid, [member["name"], member["realm"], {}])
             entry[2][str(dungeon_id)] = [level, ms, higher, faster]
+            if member.get("spec"):
+                spec_votes.setdefault(cid, Counter())[member["spec"]] += 1
         ranked = rank_runs(runs)
         kept = [r for r in ranked if r["kept"]]
         published[dungeon_id] = kept[: args.top]
@@ -108,7 +114,31 @@ def main():
         with open(os.path.join(args.out, f"dungeon-{dungeon_id}.json"), "w") as f:
             json.dump({"id": dungeon_id, "name": name, "timer_ms": timer_ms,
                        "runs": rows}, f, separators=(",", ":"))
-    report = title_report(characters, dungeons, population=len(label))
+    # Rating and ranks: whole region, within class, within role.
+    specs = index["specs"]
+    timers = {str(d): t for d, _, t in dungeons}
+    rated = []
+    for cid, entry in characters.items():
+        rating = sum(run_score(v[0], v[1], timers[d]) for d, v in entry[2].items())
+        votes = spec_votes.get(cid)
+        spec = votes.most_common(1)[0][0] if votes else None
+        rated.append((rating, entry[0], entry[1], entry[2], entry, spec))
+    rated.sort(key=lambda r: -r[0])
+    class_seen, role_seen = Counter(), Counter()
+    for rank, (rating, _, _, _, entry, spec) in enumerate(rated, start=1):
+        info = specs.get(str(spec), {})
+        class_seen[info.get("class")] += 1
+        role_seen[info.get("role")] += 1
+        entry.extend([round(rating, 1), spec, rank,
+                      class_seen[info.get("class")], role_seen[info.get("role")]])
+    index["rank_totals"] = {
+        "all": len(rated),
+        "class": {k: v for k, v in class_seen.items() if k},
+        "role": {k: v for k, v in role_seen.items() if k},
+    }
+
+    report = title_report([r[:4] for r in rated], dungeons, population=len(label))
+    index["title_levels"] = report["points"][0]["dungeons"]
     report["top_runs"] = {
         str(d): [rows[0]["level"], rows[0]["duration_ms"],
                  [m["name"] for m in rows[0]["members"]]]

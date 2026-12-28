@@ -100,6 +100,8 @@ def main():
         periods = season_periods[-int(args.periods):]
 
     store.set_meta(db, "specs", fetch_specs(api))
+    realm_names = api.get("/data/wow/realm/index") or {}
+    store.set_meta(db, "realms", {r["slug"]: r["name"] for r in realm_names.get("realms", [])})
 
     realm_index = api.get("/data/wow/connected-realm/index")
     realms = [id_from_href(r["href"]) for r in realm_index["connected_realms"]]

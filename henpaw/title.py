@@ -2,23 +2,15 @@
 import math
 from collections import Counter
 
-from .rating import run_score
 
 TITLE_SHARE = 0.001
 WINDOW_SHARE = 0.05   # each percentile point looks at this share of title players
 
 
-def title_report(characters, dungeons, population):
-    """characters: {id: [name, realm, {dungeon_id(str): [level, ms, ...]}]}
+def title_report(rated, dungeons, population):
+    """rated: [(rating, name, realm, {dungeon_id(str): [level, ms, ...]})], best first.
     dungeons: list of (dungeon_id, name, timer_ms). population: characters seen.
     """
-    timers = {str(d): t for d, _, t in dungeons}
-    rated = []
-    for name, realm, best in characters.values():
-        rating = sum(run_score(v[0], v[1], timers[d]) for d, v in best.items())
-        rated.append((rating, name, realm, best))
-    rated.sort(key=lambda r: -r[0])
-
     spots = max(1, math.ceil(population * TITLE_SHARE))
     title = rated[:spots]
     window = max(5, round(spots * WINDOW_SHARE))
