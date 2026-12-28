@@ -53,7 +53,7 @@
   .tile .count b { font-variant-numeric:tabular-nums; }
   .tile.none { color:var(--muted); }
   .tile .key.title-key { color:#e8850c; }
-  .panel-head h2 .cname { text-shadow:0 0 1px rgba(0,0,0,.55); }
+  .cname { text-shadow:0 0 1px rgba(0,0,0,.55); font-weight:600; }
   .panel-head h2 .rating { margin-left:12px; font-variant-numeric:tabular-nums; color:var(--accent); }
   .legend { font-size:12.5px; color:var(--muted); margin-top:12px; text-align:center; }
   .pct.high { color:var(--best); }
@@ -394,7 +394,13 @@ async function loadTitle() {
     if (run) {
       tile.append(el("div", "key", "+" + run[0]),
         el("div", "time", clock(run[1]) + (d.timer_ms ? " (" + clock(d.timer_ms - run[1]) + " left)" : "")),
-        el("div", "names", run[2].join(", ")));
+        el("div", "names"));
+      run[2].forEach(([who, specId], i) => {
+        const span = el("span", "cname", who);
+        const color = CLASS_COLORS[(index.specs[specId] || {}).class];
+        if (color) span.style.color = color;
+        tile.lastChild.append(i ? ", " : "", span);
+      });
     } else tile.append(el("div", null, "No timed run"));
     top.append(tile);
   }

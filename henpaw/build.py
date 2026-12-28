@@ -149,7 +149,7 @@ def main():
     }
     report["top_runs"] = {
         str(d): [rows[0]["level"], rows[0]["duration_ms"],
-                 [m["name"] for m in rows[0]["members"]]]
+                 [[m["name"], m.get("spec")] for m in rows[0]["members"]]]
         for d, rows in published.items() if rows
     }
     with open(os.path.join(args.out, "title.json"), "w") as f:
