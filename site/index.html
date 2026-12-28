@@ -343,7 +343,7 @@ async function loadTitle() {
       if (s) {
         const chips = el("div", "chips");
         for (const [level, n] of s.keys) chips.append(el("span", "chip", n + "\u00d7 +" + level));
-        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "%"));
+        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "% of players here"));
       } else td.append(el("span", "note", "\u2014"));
       tr.append(td);
     }
