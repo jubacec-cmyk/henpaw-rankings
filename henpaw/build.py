@@ -8,6 +8,7 @@ import os
 
 from . import store
 from .ranking import rank_runs
+from .resilient import resilient_level_at
 
 
 def main():
@@ -28,31 +29,56 @@ def main():
         "updated": store.get_meta(db, f"{args.region}:updated"),
         "dungeons": [],
     }
-    for dungeon_id, name, timer_ms in db.execute(
+    dungeons = db.execute(
         "SELECT dungeon_id, name, timer_ms FROM dungeons ORDER BY name"
-    ).fetchall():
+    ).fetchall()
+    dungeon_ids = [d[0] for d in dungeons]
+
+    published = {}
+    for dungeon_id, name, timer_ms in dungeons:
         ranked = rank_runs(store.load_runs(db, args.region, season, dungeon_id))
         kept = [r for r in ranked if r["kept"]]
-        rows = [
-            {
+        published[dungeon_id] = kept[: args.top]
+        index["dungeons"].append({
+            "id": dungeon_id, "name": name, "timer_ms": timer_ms,
+            "timed_runs": len(ranked), "kept_runs": len(kept),
+        })
+        print(f"{name}: {len(ranked)} timed runs, {len(kept)} after dedup")
+
+    # Timed-run history of every player on a published row, for resilient levels.
+    history = {
+        m["id"]: [] for rows in published.values() for r in rows for m in r["members"]
+    }
+    for dungeon_id, level, completed, members in db.execute(
+        "SELECT dungeon_id, level, completed_ms, members FROM runs"
+        " WHERE region=? AND season=? AND timed=1", (args.region, season)
+    ):
+        for m in json.loads(members):
+            runs = history.get(m["id"])
+            if runs is not None:
+                runs.append((completed, dungeon_id, level))
+
+    for dungeon_id, name, timer_ms in dungeons:
+        rows = []
+        for r in published[dungeon_id]:
+            resilient = {}
+            for m in r["members"]:
+                level = resilient_level_at(history[m["id"]], dungeon_ids, r["completed_ms"])
+                if level is not None and level >= r["level"]:
+                    resilient[m["id"]] = level
+            rows.append({
                 "rank": r["dedup_rank"],
                 "overall": r["overall_rank"],
                 "level": r["level"],
                 "ms": r["duration_ms"],
                 "at": r["completed_ms"],
                 "best": r["best_for"],
+                "resil": resilient,
                 "members": r["members"],
-            }
-            for r in kept[: args.top]
-        ]
+            })
         with open(os.path.join(args.out, f"dungeon-{dungeon_id}.json"), "w") as f:
             json.dump({"id": dungeon_id, "name": name, "timer_ms": timer_ms,
                        "runs": rows}, f, separators=(",", ":"))
-        index["dungeons"].append({
-            "id": dungeon_id, "name": name, "timer_ms": timer_ms,
-            "timed_runs": len(ranked), "kept_runs": len(kept),
-        })
-        print(f"{name}: {len(ranked)} timed runs, {len(kept)} after dedup")
     with open(os.path.join(args.out, "index.json"), "w") as f:
         json.dump(index, f, separators=(",", ":"))
 

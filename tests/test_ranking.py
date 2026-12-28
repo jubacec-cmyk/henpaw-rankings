@@ -49,5 +49,14 @@ class RankingTest(unittest.TestCase):
         self.assertEqual([r["run_key"] for r in ranked], ["ok"])
 
 
+class ResilientTest(unittest.TestCase):
+    def test_level_is_lowest_best_across_all_dungeons_before_the_run(self):
+        from henpaw.resilient import resilient_level_at
+        history = [(10, 1, 23), (20, 2, 24), (30, 2, 22), (40, 3, 23)]
+        self.assertIsNone(resilient_level_at(history, [1, 2, 3], 40))  # dungeon 3 not yet timed
+        self.assertEqual(resilient_level_at(history, [1, 2, 3], 41), 23)
+        self.assertIsNone(resilient_level_at([(1, 1, 5), (2, 2, 5)], [1, 2], 9))  # below minimum
+
+
 if __name__ == "__main__":
     unittest.main()
