@@ -22,7 +22,11 @@
   th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   tr:last-child td { border-bottom:0; }
+  .role { display:inline-block; margin-right:22px; }
+  .role:last-child { margin-right:0; }
   .member { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .role .member:last-child { margin-right:0; }
+  .member img { width:18px; height:18px; border-radius:3px; vertical-align:-4px; margin-right:4px; }
   .member small { color:var(--muted); }
   .member { color:var(--dup); }
   .member.best { color:var(--best); font-weight:600; }
@@ -49,7 +53,7 @@
         <th class="num">Time</th>
         <th class="num">Left</th>
         <th>Date</th>
-        <th>Group (green = their best run, red = they have a better run)</th>
+        <th>Group: tank, healer, damage (green = their best run, red = they have a better run)</th>
       </tr></thead>
       <tbody id="rows"></tbody>
     </table>
@@ -59,6 +63,7 @@
 </main>
 <script>
 const PAGE = 100;
+const ROLES = ["TANK", "HEALER", "DAMAGE"];
 const $ = id => document.getElementById(id);
 let index = null, current = null, shown = PAGE;
 
@@ -92,12 +97,22 @@ function render() {
       el("td", null, new Date(r.at).toLocaleDateString()),
     );
     const group = el("td");
-    for (const m of r.members) {
+    const roleOf = m => ROLES.indexOf((index.specs[m.spec] || {}).role);
+    const ordered = r.members.map((m, i) => [roleOf(m) < 0 ? ROLES.length : roleOf(m), i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let roleBox = null, lastRole = null;
+    for (const [role, , m] of ordered) {
+      if (role !== lastRole) { roleBox = el("span", "role"); group.append(roleBox); lastRole = role; }
       const span = el("span", "member");
+      const spec = index.specs[m.spec];
+      if (spec && spec.icon) {
+        const img = el("img");
+        img.src = spec.icon; img.alt = spec.name + " " + spec.class; img.title = img.alt; img.loading = "lazy";
+        span.append(img);
+      }
       if (r.best.includes(m.id)) span.classList.add("best");
       if (q && label(m).toLowerCase().includes(q)) span.classList.add("match");
       span.append(el("span", null, m.name || "?"), el("small", null, "-" + (m.realm || "?")));
-      group.append(span);
+      roleBox.append(span);
     }
     tr.append(group);
     body.append(tr);
@@ -122,6 +137,7 @@ async function loadDungeon(id) {
 async function start() {
   try {
     index = await (await fetch("data/index.json")).json();
+    index.specs = index.specs || {};
   } catch (e) {
     $("stats").textContent = "No data has been published yet.";
     return;

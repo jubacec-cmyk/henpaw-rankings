@@ -52,6 +52,28 @@ def parse_leaderboard(board, region, season, period, dungeon_id, timer_ms):
     return runs
 
 
+def fetch_specs(api):
+    """Role, name, class and icon for every playable specialization."""
+    specs = {}
+    index = api.get("/data/wow/playable-specialization/index", namespace="static")
+    for entry in index["character_specializations"]:
+        spec_id = entry["id"]
+        detail = api.get(f"/data/wow/playable-specialization/{spec_id}", namespace="static")
+        if not detail:
+            continue
+        media = api.get(f"/data/wow/media/playable-specialization/{spec_id}",
+                        namespace="static") or {}
+        icon = next((a["value"] for a in media.get("assets", [])
+                     if a.get("key") == "icon"), None)
+        specs[str(spec_id)] = {
+            "name": detail["name"],
+            "class": detail["playable_class"]["name"],
+            "role": detail["role"]["type"],  # TANK, HEALER or DAMAGE
+            "icon": icon,
+        }
+    return specs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--region", default="us")
@@ -76,6 +98,8 @@ def main():
         periods = season_periods
     else:
         periods = season_periods[-int(args.periods):]
+
+    store.set_meta(db, "specs", fetch_specs(api))
 
     realm_index = api.get("/data/wow/connected-realm/index")
     realms = [id_from_href(r["href"]) for r in realm_index["connected_realms"]]

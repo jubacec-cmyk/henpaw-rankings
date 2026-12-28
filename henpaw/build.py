@@ -27,6 +27,7 @@ def main():
         "region": args.region,
         "season": season,
         "updated": store.get_meta(db, f"{args.region}:updated"),
+        "specs": store.get_meta(db, "specs", {}),
         "dungeons": [],
     }
     dungeons = db.execute(
