@@ -53,9 +53,11 @@
   .tile .count b { font-variant-numeric:tabular-nums; }
   .tile.none { color:var(--muted); }
   .tile .key.title-key { color:#e8850c; }
-  .panel-head h2 .spec { font-size:14px; font-weight:600; background:#14171c; border-radius:6px; padding:3px 8px; margin-left:10px; vertical-align:middle; }
+  .panel-head h2 .cname { text-shadow:0 0 1px rgba(0,0,0,.55); }
   .panel-head h2 .rating { margin-left:12px; font-variant-numeric:tabular-nums; color:var(--accent); }
-  .legend { font-size:12.5px; color:var(--muted); margin-top:12px; }
+  .legend { font-size:12.5px; color:var(--muted); margin-top:12px; text-align:center; }
+  .count b.good { color:var(--best); }
+  .count b.bad { color:var(--dup); }
   .legend span { color:#e8850c; font-weight:700; }
   .sub { color:var(--muted); margin:0 0 20px; }
   .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
@@ -250,20 +252,22 @@ function showCharacter(entry) {
       tile.append(key);
       tile.append(el("div", "time", clock(ms) + (d.timer_ms ? " (" + clock(d.timer_ms - ms) + " left)" : "")));
       const a = el("div", "count"), b = el("div", "count");
-      a.append(el("b", null, higher.toLocaleString()), " characters timed a higher key");
-      b.append(el("b", null, faster.toLocaleString()), " characters timed a +" + level + " faster");
+      const slots = index.title_slots;
+      const tone = n => slots ? (n < slots ? "good" : "bad") : null;
+      a.append(el("b", tone(higher), higher.toLocaleString()), " characters timed a higher key");
+      b.append(el("b", tone(faster), faster.toLocaleString()), " characters timed a +" + level + " faster");
       tile.append(a, b);
     }
     grid.append(tile);
   }
   const legend = el("div", "legend");
   legend.append(el("span", null, "Orange"), " = key most players at the .1% cutoff have.");
+  if (index.title_slots) legend.append(" Green number = fewer than the " + index.title_slots.toLocaleString() + " title slots, red = more.");
   const head = panelHead(name, " " + realmName(realm));
   const h2 = head.querySelector("h2");
-  if (spec.name) {
-    const tag = el("span", "spec", spec.name + " " + spec.class);
-    tag.style.color = CLASS_COLORS[spec.class] || "#fff";
-    h2.append(tag);
+  if (spec.class && CLASS_COLORS[spec.class]) {
+    h2.firstChild.replaceWith(Object.assign(el("span", "cname", name), { title: spec.name + " " + spec.class }));
+    h2.firstChild.style.color = CLASS_COLORS[spec.class];
   }
   if (rating != null) h2.append(el("span", "rating", rating.toLocaleString()));
   $("panel").replaceChildren(head, grid, legend);
