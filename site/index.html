@@ -370,7 +370,8 @@ async function loadTitle() {
     tr.append(where, el("td", "num", p.rating.toLocaleString()));
     for (let i = 0; i < 3; i++) {
       const s = p.setups[i], td = el("td");
-      if (s) {
+      // Sets that fewer than 5% of the players have are left out.
+      if (s && Math.round(100 * s.players / p.players) >= 5) {
         setupCell(td, s, p);
       } else td.append(el("span", "note", "\u2014"));
       tr.append(td);
