@@ -336,14 +336,14 @@ async function loadTitle() {
     tr.setAttribute("role", "button");
     tr.setAttribute("aria-expanded", "false");
     const where = el("td");
-    where.append(el("b", null, p.label), el("span", "note", p.note));
+    where.append(el("b", null, p.label));
     tr.append(where, el("td", "num", p.rating.toLocaleString()));
     for (let i = 0; i < 3; i++) {
       const s = p.setups[i], td = el("td");
       if (s) {
         const chips = el("div", "chips");
         for (const [level, n] of s.keys) chips.append(el("span", "chip", n + "\u00d7 +" + level));
-        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "% of players here"));
+        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "%"));
       } else td.append(el("span", "note", "\u2014"));
       tr.append(td);
     }
