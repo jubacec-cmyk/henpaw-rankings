@@ -1,5 +1,6 @@
 """SQLite storage for runs. Every run ever seen is kept."""
 import json
+import os
 import sqlite3
 
 SCHEMA = """
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
 
 def connect(path):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     db = sqlite3.connect(path)
     db.executescript(SCHEMA)
     return db
