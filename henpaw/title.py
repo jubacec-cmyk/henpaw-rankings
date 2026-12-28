@@ -48,7 +48,7 @@ def title_report(rated, dungeons, population, official=None):
         describe("75th percentile", "three quarters of the way up from the cutoff", round(spots * 0.25)),
         describe("50th percentile", "the middle of title range", round(spots * 0.5)),
         describe("25th percentile", "a quarter of the way up from the cutoff", round(spots * 0.75)),
-        describe("Right at the cutoff", "the last players inside title range", spots - 1),
+        describe("Cutoff", "the last players inside title range", spots - 1),
     ]
     top_rating, top_name, top_realm, top_best = rated[0]
     return {
