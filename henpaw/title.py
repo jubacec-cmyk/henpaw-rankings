@@ -24,16 +24,8 @@ def title_report(rated, dungeons, population, official=None):
         setups = Counter()
         per_dungeon = {str(d): Counter() for d, _, _ in dungeons}
         for _, _, _, best in group:
-            # A setup is the resilient level (the lowest key across all
-            # dungeons) plus each dungeon timed above that level.
-            if len(best) < len(dungeons):
-                base = 0
-            else:
-                base = min(v[0] for v in best.values())
-            extra = tuple(sorted(
-                (d, v[0]) for d, v in best.items() if v[0] > base
-            ))
-            setups[(base, extra)] += 1
+            levels = Counter(v[0] for v in best.values())
+            setups[tuple(sorted(levels.items(), reverse=True))] += 1
             for d, v in best.items():
                 per_dungeon[d][v[0]] += 1
         return {
@@ -43,19 +35,20 @@ def title_report(rated, dungeons, population, official=None):
             "rating": round(title[min(centre, spots - 1)][0], 1),
             "players": len(group),
             "setups": [
-                {"resil": base, "extra": [[d, lvl] for d, lvl in extra], "players": count}
-                for (base, extra), count in setups.most_common(3)
+                {"keys": [[lvl, n] for lvl, n in setup], "players": count}
+                for setup, count in setups.most_common(3)
             ],
+            # For each dungeon, how many of these players have each key level.
             "dungeons": {
-                d: c.most_common(1)[0][0] for d, c in per_dungeon.items() if c
+                d: sorted(c.items(), reverse=True) for d, c in per_dungeon.items() if c
             },
         }
 
     points = [
-        describe("Right at the cutoff", "the last players inside title range", spots - 1),
-        describe("25th percentile", "a quarter of the way up from the cutoff", round(spots * 0.75)),
-        describe("50th percentile", "the middle of title range", round(spots * 0.5)),
         describe("75th percentile", "three quarters of the way up from the cutoff", round(spots * 0.25)),
+        describe("50th percentile", "the middle of title range", round(spots * 0.5)),
+        describe("25th percentile", "a quarter of the way up from the cutoff", round(spots * 0.75)),
+        describe("Right at the cutoff", "the last players inside title range", spots - 1),
     ]
     top_rating, top_name, top_realm, top_best = rated[0]
     return {

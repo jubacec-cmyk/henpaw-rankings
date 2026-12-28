@@ -141,7 +141,11 @@ def main():
         [r[:4] for r in rated], dungeons, population=len(label),
         official=store.get_meta(db, f"{args.region}:raiderio_cutoff"),
     )
-    index["title_levels"] = report["points"][0]["dungeons"]
+    # Title-level key per dungeon: the most common key among players at the cutoff.
+    index["title_levels"] = {
+        d: max(levels, key=lambda lv: lv[1])[0]
+        for d, levels in report["points"][-1]["dungeons"].items()
+    }
     report["top_runs"] = {
         str(d): [rows[0]["level"], rows[0]["duration_ms"],
                  [m["name"] for m in rows[0]["members"]]]
