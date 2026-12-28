@@ -133,7 +133,7 @@
         <tbody id="title-points"></tbody>
       </table>
     </div>
-    <h2 class="page section">Easiest to hardest keys</h2>
+    <h2 class="page section">Hardest to easiest keys</h2>
     <p class="sub" id="top-sub"></p>
     <div class="wrap" id="title-top"></div>
   </div>
@@ -420,14 +420,14 @@ async function loadTitle() {
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
     body.append(tr, detail);
   }
-  // Dungeons from easiest to hardest: most characters with a key above the usual title level first.
+  // Dungeons from hardest to easiest: fewest characters with a key above the usual title level first.
   const top = $("title-top");
   top.replaceChildren();
   const diff = t.difficulty;
   if (!diff) { $("top-sub").textContent = "Not available right now."; return; }
   const [lv, lvUp] = diff.levels;
-  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon. More characters means an easier key.";
-  const rows = index.dungeons.map(d => [d, diff.dungeons[d.id] || [0, 0]]).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]);
+  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon. Fewer characters means a harder key.";
+  const rows = index.dungeons.map(d => [d, diff.dungeons[d.id] || [0, 0]]).sort((a, b) => a[1][1] - b[1][1] || a[1][0] - b[1][0]);
   const most = Math.max(1, ...rows.map(r => r[1][1]));
   const table = el("table", "diff"), head = el("tr");
   for (const [text, cls] of [["", "num"], ["Dungeon", null], ["Timed +" + lvUp + " or higher", null], ["Timed +" + lv + " or higher", "num"], ["Highest timed", "num"]]) head.append(el("th", cls, text));
@@ -437,8 +437,6 @@ async function loadTitle() {
     const tr = el("tr");
     const name = el("td");
     name.append(el("b", null, d.name));
-    if (i === 0) name.append(el("span", "tag easy", "Easiest"));
-    if (i === rows.length - 1) name.append(el("span", "tag hard", "Hardest"));
     const bar = el("td", "barcell"), fill = el("span", "fill");
     fill.style.width = Math.round(100 * c[1] / most) + "%";
     bar.append(el("span", "bar"), el("span", "count", c[1].toLocaleString()));
