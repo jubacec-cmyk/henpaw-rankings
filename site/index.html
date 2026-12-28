@@ -352,7 +352,7 @@ async function loadTitle() {
     const detail = el("tr", "detail"), cell = el("td");
     detail.hidden = true;
     cell.colSpan = 6;
-    cell.append(el("div", "note", "Key level in each dungeon for the " + p.players + " players in this band, most common first:"));
+    cell.append(el("div", "note", "Key level in each dungeon for the " + p.players + " players in this band."));
     const list = el("div", "dlist");
     const rows = index.dungeons.filter(d => p.dungeons[d.id]).map(d => {
       const levels = p.dungeons[d.id];
