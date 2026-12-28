@@ -20,6 +20,22 @@
   table.setups .note { color:var(--muted); font-size:12.5px; display:block; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
   .chip { border:1px solid var(--line); border-radius:999px; padding:2px 10px; font-weight:600; font-variant-numeric:tabular-nums; white-space:pre; }
+  #drafts { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 10px; color:var(--muted); font-size:13px; }
+  #drafts button { font:inherit; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--text); cursor:pointer; }
+  #drafts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .kboxes { display:flex; gap:3px; margin-bottom:4px; }
+  .kbox { width:26px; height:26px; display:grid; place-items:center; border-radius:5px; font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums; border:1px solid var(--line); }
+  .kbox.up, .kbar .up { background:color-mix(in srgb, var(--best) 22%, transparent); border-color:var(--best); }
+  .kbox.down, .kbar .down { background:color-mix(in srgb, var(--dup) 20%, transparent); border-color:var(--dup); }
+  .ksent { display:flex; align-items:baseline; gap:8px; }
+  .kpct { font-size:20px; font-variant-numeric:tabular-nums; min-width:46px; }
+  .kdiff { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin-bottom:2px; }
+  .kbase { font-size:18px; }
+  .kdiff .same { color:var(--muted); }
+  .kdiff .up { color:var(--best); font-weight:600; }
+  .kdiff .down { color:var(--dup); font-weight:600; }
+  .kbar { display:flex; gap:2px; min-width:200px; margin-bottom:4px; }
+  .kbar span { min-width:0; text-align:center; padding:3px 2px; border:1px solid var(--line); border-radius:4px; font-weight:600; font-size:12.5px; white-space:nowrap; }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
@@ -110,6 +126,13 @@
     <p><a href="#rankings">&larr; Back to the rankings</a></p>
     <h2 class="page">0.1% title breakdown</h2>
     <p class="sub" id="title-sub">Loading…</p>
+    <div id="drafts">Draft layouts:
+      <button data-draft="current" class="on">Current</button>
+      <button data-draft="boxes">A. Eight boxes</button>
+      <button data-draft="sentence">B. In words</button>
+      <button data-draft="diff">C. What differs</button>
+      <button data-draft="bar">D. Split bar</button>
+    </div>
     <div class="wrap">
       <table class="setups">
         <thead><tr><th>Where in title range</th><th class="num">Rating</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
@@ -310,6 +333,58 @@ async function lookup(text) {
 let titleLoaded = false;
 const setupText = keys => keys.map(([level, n]) => n + "\u00d7 +" + level).join(", ");
 
+// Draft layouts for one set of keys, switched with the buttons above the table.
+let titleDraft = "current";
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+function setupCell(td, s, p) {
+  const pct = Math.round(100 * s.players / p.players);
+  const total = s.keys.reduce((sum, k) => sum + k[1], 0);
+  const base = [...p.setups[0].keys].sort((x, y) => y[1] - x[1])[0][0];
+  const cls = level => level > base ? "up" : level < base ? "down" : "same";
+  if (titleDraft === "boxes") {
+    // Eight squares, one per dungeon key, highest first.
+    const row = el("div", "kboxes");
+    for (const [level, n] of s.keys) for (let i = 0; i < n; i++) row.append(el("span", "kbox " + cls(level), String(level)));
+    td.append(row, el("span", "note", pct + "% of players here"));
+  } else if (titleDraft === "sentence") {
+    // Big percentage, then the keys in words.
+    const text = s.keys.length === 1 ? "All " + WORDS[total] + " at +" + s.keys[0][0]
+      : s.keys.map(([level, n]) => WORDS[n] + " +" + level).join(", ");
+    const box = el("div", "ksent");
+    box.append(el("b", "kpct", pct + "%"), el("span", null, text.charAt(0).toUpperCase() + text.slice(1)));
+    td.append(box);
+  } else if (titleDraft === "diff") {
+    // The usual key level, then only what differs from it.
+    const box = el("div", "kdiff");
+    box.append(el("b", "kbase", "+" + base));
+    const parts = s.keys.filter(k => k[0] !== base);
+    if (!parts.length) box.append(el("span", "same", "in all " + total));
+    for (const [level, n] of parts) box.append(el("span", cls(level), n + (level > base ? " higher" : " lower") + " (+" + level + ")"));
+    td.append(box, el("span", "note", pct + "% of players here"));
+  } else if (titleDraft === "bar") {
+    // One bar split by key level, widths by number of keys.
+    const bar = el("div", "kbar");
+    for (const [level, n] of s.keys) {
+      const seg = el("span", cls(level), "+" + level + (n > 1 ? " \u00d7" + n : ""));
+      seg.style.flex = n;
+      bar.append(seg);
+    }
+    td.append(bar, el("span", "note", pct + "% of players here"));
+  } else {
+    const chips = el("div", "chips");
+    for (const [level, n] of s.keys) chips.append(el("span", "chip", n + "\u00d7 +" + level));
+    td.append(chips, el("span", "note", pct + "% of players here"));
+  }
+}
+document.getElementById("drafts").addEventListener("click", e => {
+  const b = e.target.closest("button[data-draft]");
+  if (!b) return;
+  titleDraft = b.dataset.draft;
+  for (const x of document.querySelectorAll("#drafts button")) x.classList.toggle("on", x === b);
+  titleLoaded = false;
+  loadTitle();
+});
+
 async function loadTitle() {
   if (titleLoaded) return;
   let t;
@@ -340,9 +415,7 @@ async function loadTitle() {
     for (let i = 0; i < 3; i++) {
       const s = p.setups[i], td = el("td");
       if (s) {
-        const chips = el("div", "chips");
-        for (const [level, n] of s.keys) chips.append(el("span", "chip", n + "\u00d7 +" + level));
-        td.append(chips, el("span", "note", Math.round(100 * s.players / p.players) + "% of players here"));
+        setupCell(td, s, p);
       } else td.append(el("span", "note", "\u2014"));
       tr.append(td);
     }
