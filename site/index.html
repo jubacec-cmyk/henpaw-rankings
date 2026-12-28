@@ -61,7 +61,10 @@
   .tile.none { color:var(--muted); }
   .tile .key.title-key { color:#e8850c; }
   .cname { text-shadow:0 0 1px rgba(0,0,0,.55); font-weight:600; }
-  .panel-head h2 .rating { margin-left:12px; font-variant-numeric:tabular-nums; color:var(--accent); }
+  .panel-head h2 .rating { margin-left:12px; font-variant-numeric:tabular-nums; color:var(--text); }
+  .panel-head h2 .cutdiff { margin-left:10px; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .cutdiff.above { color:var(--best); }
+  .cutdiff.below { color:var(--dup); }
   .legend { font-size:12.5px; color:var(--muted); margin-top:12px; text-align:center; }
   .pct.high { color:var(--best); }
   .pct.mid { color:var(--accent); }
@@ -274,7 +277,15 @@ function showCharacter(entry) {
     h2.firstChild.replaceWith(Object.assign(el("span", "cname", name), { title: spec.name + " " + spec.class }));
     h2.firstChild.style.color = CLASS_COLORS[spec.class];
   }
-  if (rating != null) h2.append(el("span", "rating", rating.toLocaleString()));
+  if (rating != null) {
+    h2.append(el("span", "rating", rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+    if (index.title_cutoff) {
+      const diff = rating - index.title_cutoff;
+      h2.append(el("span", "cutdiff " + (diff >= 0 ? "above" : "below"),
+        (diff >= 0 ? "+" : "\u2212") + Math.abs(diff).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) +
+        (diff >= 0 ? " above title cutoff" : " below title cutoff")));
+    }
+  }
   $("panel").replaceChildren(head, grid, legend);
   $("panel").hidden = false;
 }

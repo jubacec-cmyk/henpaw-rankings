@@ -142,6 +142,8 @@ def main():
         official=store.get_meta(db, f"{args.region}:raiderio_cutoff"),
     )
     index["title_slots"] = report["spots"]
+    # Raider.IO cutoff when available, else this site's own estimate.
+    index["title_cutoff"] = (report.get("raiderio") or {}).get("rating") or report["cutoff_rating"]
     # Title-level key per dungeon: the most common key among players at the cutoff.
     index["title_levels"] = {
         d: max(levels, key=lambda lv: lv[1])[0]
