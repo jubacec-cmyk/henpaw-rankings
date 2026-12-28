@@ -24,8 +24,16 @@ def title_report(rated, dungeons, population, official=None):
         setups = Counter()
         per_dungeon = {str(d): Counter() for d, _, _ in dungeons}
         for _, _, _, best in group:
-            levels = Counter(v[0] for v in best.values())
-            setups[tuple(sorted(levels.items(), reverse=True))] += 1
+            # A setup is the resilient level (the lowest key across all
+            # dungeons) plus each dungeon timed above that level.
+            if len(best) < len(dungeons):
+                base = 0
+            else:
+                base = min(v[0] for v in best.values())
+            extra = tuple(sorted(
+                (d, v[0]) for d, v in best.items() if v[0] > base
+            ))
+            setups[(base, extra)] += 1
             for d, v in best.items():
                 per_dungeon[d][v[0]] += 1
         return {
@@ -35,8 +43,8 @@ def title_report(rated, dungeons, population, official=None):
             "rating": round(title[min(centre, spots - 1)][0], 1),
             "players": len(group),
             "setups": [
-                {"keys": [[lvl, n] for lvl, n in setup], "players": count}
-                for setup, count in setups.most_common(3)
+                {"resil": base, "extra": [[d, lvl] for d, lvl in extra], "players": count}
+                for (base, extra), count in setups.most_common(3)
             ],
             "dungeons": {
                 d: c.most_common(1)[0][0] for d, c in per_dungeon.items() if c
