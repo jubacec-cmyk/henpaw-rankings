@@ -323,7 +323,8 @@ function setupCell(td, s, p) {
   const row = el("div", "kboxes");
   if (s.keys.some(k => k[0] === base)) row.append(el("span", "kbox base", "+" + base + " resil"));
   const others = s.keys.filter(k => k[0] !== base);
-  if (others.length && row.childNodes.length) row.append(el("span", "kplus", "+"));
+  if (others.length && row.childNodes.length) row.append(el("span", "kplus",
+    others.some(k => k[0] > base) ? (others.some(k => k[0] < base) ? "+/\u2212" : "+") : "\u2212"));
   for (const [level, n] of others) for (let i = 0; i < n; i++) row.append(el("span", "kbox " + (level > base ? "up" : "down"), String(level)));
   td.append(row, el("span", "note", pct + "% of players here"));
 }
