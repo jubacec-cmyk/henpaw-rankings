@@ -363,7 +363,7 @@ async function loadTitle() {
       const line = el("div", "dline");
       line.append(el("span", "dname", d.name));
       const chips = el("div", "chips");
-      for (const [level, n] of [...levels].sort((x, y) => y[1] - x[1] || y[0] - x[0])) {
+      for (const [level, n] of [...levels].sort((x, y) => x[0] - y[0])) {
         const pct = Math.round(100 * n / p.players);
         const chip = el("span", "chip", "+" + level + "  ");
         chip.append(el("span", "pct " + (pct >= 51 ? "high" : pct >= 10 ? "mid" : "low"), pct + "%"));
