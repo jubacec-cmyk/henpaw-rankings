@@ -7,7 +7,8 @@ import json
 import os
 
 from . import store
-from .ranking import rank_runs
+from .identity import merge_ids
+from .ranking import character_standings, name_shard, rank_runs
 from .resilient import resilient_level_at
 
 
@@ -16,6 +17,8 @@ def main():
     ap.add_argument("--region", default="us")
     ap.add_argument("--db", default="data/runs.sqlite")
     ap.add_argument("--out", default="site/data")
+    ap.add_argument("--shards", type=int, default=1024,
+                    help="number of character lookup files")
     ap.add_argument("--top", type=int, default=1000,
                     help="deduplicated runs to publish per dungeon")
     args = ap.parse_args()
@@ -35,9 +38,33 @@ def main():
     ).fetchall()
     dungeon_ids = [d[0] for d in dungeons]
 
+    def sightings():
+        for completed, members in db.execute(
+            "SELECT completed_ms, members FROM runs WHERE region=? AND season=?",
+            (args.region, season),
+        ):
+            for m in json.loads(members):
+                yield m["id"], m["name"], m["realm"], completed
+
+    alias, label = merge_ids(sightings())
+    print(f"{len(alias)} character ids merged into {len(label)} characters")
+
+    def load(dungeon_id):
+        runs = store.load_runs(db, args.region, season, dungeon_id)
+        for r in runs:
+            for m in r["members"]:
+                m["id"] = alias.get(m["id"], m["id"])
+                m["name"], m["realm"] = label.get(m["id"], (m["name"], m["realm"]))
+        return runs
+
     published = {}
+    characters = {}  # id -> [name, realm, {dungeon_id: [level, ms, higher, faster]}]
     for dungeon_id, name, timer_ms in dungeons:
-        ranked = rank_runs(store.load_runs(db, args.region, season, dungeon_id))
+        runs = load(dungeon_id)
+        for cid, (member, level, ms, higher, faster) in character_standings(runs).items():
+            entry = characters.setdefault(cid, [member["name"], member["realm"], {}])
+            entry[2][str(dungeon_id)] = [level, ms, higher, faster]
+        ranked = rank_runs(runs)
         kept = [r for r in ranked if r["kept"]]
         published[dungeon_id] = kept[: args.top]
         index["dungeons"].append({
@@ -55,7 +82,7 @@ def main():
         " WHERE region=? AND season=? AND timed=1", (args.region, season)
     ):
         for m in json.loads(members):
-            runs = history.get(m["id"])
+            runs = history.get(alias.get(m["id"], m["id"]))
             if runs is not None:
                 runs.append((completed, dungeon_id, level))
 
@@ -80,6 +107,20 @@ def main():
         with open(os.path.join(args.out, f"dungeon-{dungeon_id}.json"), "w") as f:
             json.dump({"id": dungeon_id, "name": name, "timer_ms": timer_ms,
                        "runs": rows}, f, separators=(",", ":"))
+    # Character lookup files, split by a hash of the lowercased name.
+    shards = [[] for _ in range(args.shards)]
+    for entry in characters.values():
+        if entry[0]:
+            shards[name_shard(entry[0], args.shards)].append(entry)
+    chars_dir = os.path.join(args.out, "chars")
+    os.makedirs(chars_dir, exist_ok=True)
+    for i, entries in enumerate(shards):
+        with open(os.path.join(chars_dir, f"{i}.json"), "w") as f:
+            json.dump(entries, f, separators=(",", ":"), ensure_ascii=False)
+    index["character_shards"] = args.shards
+    index["characters"] = len(characters)
+    print(f"{len(characters)} characters in {args.shards} lookup files")
+
     with open(os.path.join(args.out, "index.json"), "w") as f:
         json.dump(index, f, separators=(",", ":"))
 

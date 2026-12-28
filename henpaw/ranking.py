@@ -44,3 +44,46 @@ def rank_runs(runs, timed_only=True):
             "best_for": best_for,
         })
     return ranked
+
+
+def character_standings(runs, timed_only=True):
+    """Each character's best run in one dungeon, and how many characters are ahead.
+
+    Returns {character_id: (member, level, duration_ms, higher, faster)} where
+    higher  = unique characters whose best run is a higher key level
+    faster  = unique characters whose best run is the same level but quicker
+    The two are separate counts and are never added together here.
+    """
+    pool = [r for r in runs if r["timed"]] if timed_only else list(runs)
+    pool.sort(key=sort_key)
+
+    standings = {}
+    level = None
+    seen_above_level = 0      # characters whose best is a higher level
+    seen_in_level = 0         # characters at this level, strictly faster so far
+    pending = 0               # characters at this level with the current duration
+    duration = None
+    for run in pool:
+        if run["level"] != level:
+            seen_above_level += seen_in_level + pending
+            seen_in_level, pending = 0, 0
+            level, duration = run["level"], run["duration_ms"]
+        elif run["duration_ms"] != duration:
+            seen_in_level += pending
+            pending = 0
+            duration = run["duration_ms"]
+        for member in run["members"]:
+            if member["id"] not in standings:
+                standings[member["id"]] = (
+                    member, level, duration, seen_above_level, seen_in_level
+                )
+                pending += 1
+    return standings
+
+
+def name_shard(name, shards):
+    """FNV-1a hash of the lowercased name; the site computes the same value."""
+    h = 0x811C9DC5
+    for byte in name.lower().encode("utf-8"):
+        h = ((h ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return h % shards
