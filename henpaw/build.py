@@ -154,6 +154,17 @@ def main():
                  [[m["name"], m.get("spec")] for m in rows[0]["members"]]]
         for d, rows in published.items() if rows
     }
+    # How hard each dungeon is: unique characters whose best timed key is at the
+    # usual title level or higher, and one level above that.
+    base = Counter(index["title_levels"].values()).most_common(1)[0][0]
+    counts = {str(d): [0, 0] for d, _, _ in dungeons}
+    for entry in characters.values():
+        for d, best in entry[2].items():
+            if best[0] >= base:
+                counts[d][0] += 1
+            if best[0] > base:
+                counts[d][1] += 1
+    report["difficulty"] = {"levels": [base, base + 1], "dungeons": counts}
     with open(os.path.join(args.out, "title.json"), "w") as f:
         json.dump(report, f, separators=(",", ":"), ensure_ascii=False)
     print(f"title: {report['spots']} spots, cutoff {report['cutoff_rating']}")

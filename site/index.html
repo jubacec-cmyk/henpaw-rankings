@@ -27,6 +27,13 @@
   .kbox.down { background:color-mix(in srgb, var(--dup) 20%, transparent); border-color:var(--dup); }
   .kplus { color:var(--muted); font-weight:700; padding:0 2px; white-space:nowrap; flex:none; }
   .kbox { flex:none; }
+  table.diff td { padding:10px 12px; vertical-align:middle; }
+  table.diff .tag { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid; }
+  .tag.easy { color:var(--best); } .tag.hard { color:var(--dup); }
+  .barcell { min-width:260px; white-space:nowrap; }
+  .barcell .bar { display:inline-block; width:180px; height:10px; border-radius:5px; background:var(--line); vertical-align:middle; margin-right:10px; overflow:hidden; }
+  .barcell .fill { display:block; height:100%; background:var(--accent); }
+  .barcell .count { font-variant-numeric:tabular-nums; font-weight:600; }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
@@ -126,9 +133,9 @@
         <tbody id="title-points"></tbody>
       </table>
     </div>
-    <h2 class="page section">Top keys in the region</h2>
+    <h2 class="page section">Easiest to hardest keys</h2>
     <p class="sub" id="top-sub"></p>
-    <div class="grid" id="title-top"></div>
+    <div class="wrap" id="title-top"></div>
   </div>
   <div id="view-rankings">
   <div class="controls">
@@ -413,27 +420,35 @@ async function loadTitle() {
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
     body.append(tr, detail);
   }
-  $("top-sub").hidden = true;
+  // Dungeons from easiest to hardest: most characters with a key above the usual title level first.
   const top = $("title-top");
   top.replaceChildren();
-  for (const d of index.dungeons) {
+  const diff = t.difficulty;
+  if (!diff) { $("top-sub").textContent = "Not available right now."; return; }
+  const [lv, lvUp] = diff.levels;
+  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon. More characters means an easier key.";
+  const rows = index.dungeons.map(d => [d, diff.dungeons[d.id] || [0, 0]]).sort((a, b) => b[1][1] - a[1][1] || b[1][0] - a[1][0]);
+  const most = Math.max(1, ...rows.map(r => r[1][1]));
+  const table = el("table", "diff"), head = el("tr");
+  for (const [text, cls] of [["", "num"], ["Dungeon", null], ["Timed +" + lvUp + " or higher", null], ["Timed +" + lv + " or higher", "num"], ["Highest timed", "num"]]) head.append(el("th", cls, text));
+  table.append(el("thead")); table.lastChild.append(head);
+  const dbody = el("tbody");
+  rows.forEach(([d, c], i) => {
+    const tr = el("tr");
+    const name = el("td");
+    name.append(el("b", null, d.name));
+    if (i === 0) name.append(el("span", "tag easy", "Easiest"));
+    if (i === rows.length - 1) name.append(el("span", "tag hard", "Hardest"));
+    const bar = el("td", "barcell"), fill = el("span", "fill");
+    fill.style.width = Math.round(100 * c[1] / most) + "%";
+    bar.append(el("span", "bar"), el("span", "count", c[1].toLocaleString()));
+    bar.firstChild.append(fill);
     const run = t.top_runs[d.id];
-    const tile = el("div", run ? "tile" : "tile none");
-    tile.append(el("h3", null, d.name));
-    if (run) {
-      tile.append(el("div", "key", "+" + run[0]),
-        el("div", "time", clock(run[1]) + (d.timer_ms ? " (" + clock(d.timer_ms - run[1]) + " left)" : "")),
-        el("div", "names"));
-      const roleIx = id => { const k = ROLES.indexOf((index.specs[id] || {}).role); return k < 0 ? ROLES.length : k; };
-      run[2].map((m, i) => [roleIx(m[1]), i, m]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]).forEach(([who, specId], i) => {
-        const span = el("span", "cname", who);
-        const color = CLASS_COLORS[(index.specs[specId] || {}).class];
-        if (color) span.style.color = color;
-        tile.lastChild.append(i ? ", " : "", span);
-      });
-    } else tile.append(el("div", null, "No timed run"));
-    top.append(tile);
-  }
+    tr.append(el("td", "num", String(i + 1)), name, bar, el("td", "num", c[0].toLocaleString()), el("td", "num", run ? "+" + run[0] : "\u2014"));
+    dbody.append(tr);
+  });
+  table.append(dbody);
+  top.append(table);
 }
 
 function route() {
