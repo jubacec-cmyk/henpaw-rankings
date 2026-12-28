@@ -30,7 +30,7 @@
   table.diff td { padding:10px 12px; vertical-align:middle; }
   table.diff .tag { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid; }
   .tag.easy { color:var(--best); } .tag.hard { color:var(--dup); }
-  .barcell { min-width:260px; white-space:nowrap; }
+  .barcell { min-width:320px; white-space:nowrap; }
   .barcell .bar { display:inline-block; width:180px; height:10px; border-radius:5px; background:var(--line); vertical-align:middle; margin-right:10px; overflow:hidden; }
   .barcell .fill { display:block; height:100%; background:var(--accent); }
   .barcell .count { font-variant-numeric:tabular-nums; font-weight:600; }
@@ -439,10 +439,10 @@ async function loadTitle() {
     name.append(el("b", null, d.name));
     const bar = el("td", "barcell"), fill = el("span", "fill");
     fill.style.width = Math.round(100 * c[1] / most) + "%";
-    bar.append(el("span", "bar"), el("span", "count", c[1].toLocaleString()));
+    bar.append(el("span", "bar"), el("span", "count", c[1].toLocaleString() + " characters"));
     bar.firstChild.append(fill);
     const run = t.top_runs[d.id];
-    tr.append(el("td", "num", String(i + 1)), name, bar, el("td", "num", c[0].toLocaleString()), el("td", "num", run ? "+" + run[0] : "\u2014"));
+    tr.append(el("td", "num", String(i + 1)), name, bar, el("td", "num", c[0].toLocaleString() + " characters"), el("td", "num", run ? "+" + run[0] : "\u2014"));
     dbody.append(tr);
   });
   table.append(dbody);
