@@ -426,7 +426,7 @@ async function loadTitle() {
   const diff = t.difficulty;
   if (!diff) { $("top-sub").textContent = "Not available right now."; return; }
   const [lv, lvUp] = diff.levels;
-  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon. Fewer characters means a harder key.";
+  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon.";
   const rows = index.dungeons.map(d => [d, diff.dungeons[d.id] || [0, 0]]).sort((a, b) => a[1][1] - b[1][1] || a[1][0] - b[1][0]);
   const most = Math.max(1, ...rows.map(r => r[1][1]));
   const table = el("table", "diff"), head = el("tr");
