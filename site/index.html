@@ -12,9 +12,12 @@
   main { max-width:1100px; margin:0 auto; padding:24px 16px 48px; }
   h1 { margin:0 0 4px; font-size:26px; }
   .top { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:flex-start; justify-content:space-between; }
-  .top form { display:flex; gap:8px; }
-  .top form input { flex:none; width:230px; min-width:0; }
-  .top form button, .panel button { margin-top:0; }
+  h1 a.home { color:inherit; text-decoration:none; }
+  h1 a.glass { display:inline-flex; vertical-align:middle; margin-left:8px; padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--accent); }
+  h2.page { margin:0 0 4px; font-size:21px; }
+  a { color:var(--accent); }
+  #lookup { display:flex; gap:8px; margin-bottom:18px; max-width:520px; }
+  #lookup button, .panel button { margin-top:0; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
   .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
   .panel-head h2 { margin:0; font-size:19px; }
@@ -57,15 +60,23 @@
 <main>
   <div class="top">
     <div>
-      <h1>Henpaw Rankings</h1>
-      <p class="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
+      <h1><a class="home" href="#rankings">Henpaw Rankings</a>
+        <a class="glass" href="#lookup" title="Look up a character" aria-label="Look up a character"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
+      </h1>
+      <p class="sub" id="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
     </div>
+  </div>
+  <div id="view-lookup" hidden>
+    <p><a href="#rankings">&larr; Back to the rankings</a></p>
+    <h2 class="page">Character lookup</h2>
+    <p class="sub">See a character's best timed run in each dungeon, and how many characters are ahead of it.</p>
     <form id="lookup">
-      <input id="who" type="search" placeholder="Character name" aria-label="Look up a character's best runs" autocomplete="off">
+      <input id="who" type="search" placeholder="Character name, or Name-realm" aria-label="Character name" autocomplete="off">
       <button type="submit">Look up</button>
     </form>
+    <section class="panel" id="panel" hidden></section>
   </div>
-  <section class="panel" id="panel" hidden></section>
+  <div id="view-rankings">
   <div class="controls">
     <select id="dungeon" aria-label="Dungeon"></select>
     <input id="search" type="search" placeholder="Filter this list by character, for example Name or Name-realm" aria-label="Filter this list by character">
@@ -86,6 +97,7 @@
     </table>
   </div>
   <button id="more" hidden>Show more</button>
+  </div>
   <footer id="footer"></footer>
 </main>
 <script>
@@ -231,6 +243,14 @@ async function lookup(text) {
   }
 }
 
+function route() {
+  const lookupView = location.hash === "#lookup";
+  $("view-lookup").hidden = !lookupView;
+  $("view-rankings").hidden = lookupView;
+  $("sub").hidden = lookupView;
+  if (lookupView) $("who").focus();
+}
+
 async function loadDungeon(id) {
   current = await (await fetch("data/dungeon-" + id + ".json")).json();
   shown = PAGE;
@@ -257,6 +277,8 @@ async function start() {
   $("search").addEventListener("input", () => { shown = PAGE; render(); });
   $("more").addEventListener("click", () => { shown += PAGE; render(); });
   $("lookup").addEventListener("submit", e => { e.preventDefault(); lookup($("who").value); });
+  addEventListener("hashchange", route);
+  route();
   if (index.dungeons.length) loadDungeon(index.dungeons[0].id);
   else $("stats").textContent = "No dungeons found.";
 }
