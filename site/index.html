@@ -323,8 +323,7 @@ async function loadTitle() {
   const r = t.raiderio;
   $("title-sub").textContent = (r
     ? "Title cutoff rating " + r.rating.toLocaleString() + " with " + r.slots.toLocaleString() + " title slots, the top 0.1% of " +
-      r.population.toLocaleString() + " US characters, per Raider.IO. From this site's own run data, slot " +
-      t.spots.toLocaleString() + " sits at " + t.cutoff_rating.toLocaleString() + "."
+      r.population.toLocaleString() + " US characters, per Raider.IO."
     : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
     " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point. Click a row to see the key levels by dungeon.";
@@ -384,7 +383,7 @@ async function loadTitle() {
     tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
     body.append(tr, detail);
   }
-  $("top-sub").textContent = "The highest timed key in each dungeon.";
+  $("top-sub").hidden = true;
   const top = $("title-top");
   top.replaceChildren();
   for (const d of index.dungeons) {
@@ -395,7 +394,8 @@ async function loadTitle() {
       tile.append(el("div", "key", "+" + run[0]),
         el("div", "time", clock(run[1]) + (d.timer_ms ? " (" + clock(d.timer_ms - run[1]) + " left)" : "")),
         el("div", "names"));
-      run[2].forEach(([who, specId], i) => {
+      const roleIx = id => { const k = ROLES.indexOf((index.specs[id] || {}).role); return k < 0 ? ROLES.length : k; };
+      run[2].map((m, i) => [roleIx(m[1]), i, m]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]).forEach(([who, specId], i) => {
         const span = el("span", "cname", who);
         const color = CLASS_COLORS[(index.specs[specId] || {}).class];
         if (color) span.style.color = color;
