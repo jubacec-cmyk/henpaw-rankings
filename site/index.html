@@ -357,7 +357,7 @@ async function loadTitle() {
       r.population.toLocaleString() + " US characters, per Raider.IO."
     : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
-    " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point. Click a row to see the key levels by dungeon.";
+    " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point (combinations that fewer than 5% of them have are removed). Click a row to see the key levels by dungeon.";
   const body = $("title-points");
   body.replaceChildren();
   for (const p of t.points) {
