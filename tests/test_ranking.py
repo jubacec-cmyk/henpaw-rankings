@@ -1,0 +1,53 @@
+import unittest
+
+from henpaw.ranking import rank_runs
+
+TIMER = 30 * 60 * 1000
+
+
+def run(key, level, seconds_left, members, completed=0):
+    return {
+        "run_key": key, "level": level, "timed": True,
+        "duration_ms": TIMER - seconds_left * 1000,
+        "completed_ms": completed,
+        "members": [{"id": m} for m in members],
+    }
+
+
+class RankingTest(unittest.TestCase):
+    def test_kyles_example(self):
+        # A times a +24 with 1:30 left, then 0:50, then 0:45.
+        # B joined only the 0:45 run, so it is B's best and stays.
+        runs = [
+            run("r130", 24, 90, ["A", "c1", "c2", "c3", "c4"]),
+            run("r050", 24, 50, ["A", "c1", "c2", "c3", "c4"]),
+            run("r045", 24, 45, ["A", "B", "c2", "c3", "c4"]),
+        ]
+        ranked = {r["run_key"]: r for r in rank_runs(runs)}
+        self.assertTrue(ranked["r130"]["kept"])
+        self.assertFalse(ranked["r050"]["kept"])
+        self.assertTrue(ranked["r045"]["kept"])
+        self.assertEqual(ranked["r045"]["best_for"], ["B"])
+        self.assertEqual(ranked["r130"]["dedup_rank"], 1)
+        self.assertEqual(ranked["r045"]["dedup_rank"], 2)
+        self.assertEqual(ranked["r045"]["overall_rank"], 3)
+
+    def test_higher_level_beats_faster_lower_key(self):
+        runs = [
+            run("low", 24, 600, ["A", "B", "C", "D", "E"]),
+            run("high", 25, 1, ["A", "B", "C", "D", "E"]),
+        ]
+        ranked = rank_runs(runs)
+        self.assertEqual(ranked[0]["run_key"], "high")
+        self.assertTrue(ranked[0]["kept"])
+        self.assertFalse(ranked[1]["kept"])
+
+    def test_untimed_runs_are_left_out(self):
+        depleted = run("dep", 30, 0, ["A", "B", "C", "D", "E"])
+        depleted["timed"] = False
+        ranked = rank_runs([depleted, run("ok", 20, 10, ["A", "B", "C", "D", "E"])])
+        self.assertEqual([r["run_key"] for r in ranked], ["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

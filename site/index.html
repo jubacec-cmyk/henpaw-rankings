@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Henpaw Rankings</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --text:#1c2026; --muted:#667085; --line:#e3e6eb; --accent:#2f6fde; --hi:#fff4cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151a; --card:#1a1e25; --text:#e8eaee; --muted:#98a2b3; --line:#2a303a; --accent:#7aa7ff; --hi:#4a3f12; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  select, input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+  input { flex:1; min-width:220px; }
+  .stats { color:var(--muted); margin-bottom:10px; }
+  .wrap { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; min-width:760px; }
+  th, td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  .member { display:inline-block; margin-right:10px; white-space:nowrap; }
+  .member small { color:var(--muted); }
+  .member.best { font-weight:600; }
+  .member.match { background:var(--hi); border-radius:4px; padding:0 3px; }
+  button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--accent); cursor:pointer; margin-top:12px; }
+  footer { color:var(--muted); font-size:13px; margin-top:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Henpaw Rankings</h1>
+  <p class="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
+  <div class="controls">
+    <select id="dungeon" aria-label="Dungeon"></select>
+    <input id="search" type="search" placeholder="Find a character, for example Name or Name-realm" aria-label="Find a character">
+  </div>
+  <div class="stats" id="stats">Loading…</div>
+  <div class="wrap">
+    <table>
+      <thead><tr>
+        <th class="num" title="Rank after repeat runs are removed">Rank</th>
+        <th class="num" title="Rank among all timed runs">Raw rank</th>
+        <th class="num">Key</th>
+        <th class="num">Time</th>
+        <th class="num">Left</th>
+        <th>Date</th>
+        <th>Group (bold = this is their best run)</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <button id="more" hidden>Show more</button>
+  <footer id="footer"></footer>
+</main>
+<script>
+const PAGE = 100;
+const $ = id => document.getElementById(id);
+let index = null, current = null, shown = PAGE;
+
+const clock = ms => {
+  const s = Math.floor(Math.abs(ms) / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const label = m => (m.name || "?") + "-" + (m.realm || "?");
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const runs = q
+    ? current.runs.filter(r => r.members.some(m => label(m).toLowerCase().includes(q)))
+    : current.runs;
+  const body = $("rows");
+  body.replaceChildren();
+  for (const r of runs.slice(0, shown)) {
+    const tr = el("tr");
+    tr.append(
+      el("td", "num", "#" + r.rank),
+      el("td", "num", "#" + r.overall),
+      el("td", "num", "+" + r.level),
+      el("td", "num", clock(r.ms)),
+      el("td", "num", current.timer_ms ? clock(current.timer_ms - r.ms) : ""),
+      el("td", null, new Date(r.at).toLocaleDateString()),
+    );
+    const group = el("td");
+    for (const m of r.members) {
+      const span = el("span", "member");
+      if (r.best.includes(m.id)) span.classList.add("best");
+      if (q && label(m).toLowerCase().includes(q)) span.classList.add("match");
+      span.append(el("span", null, m.name || "?"), el("small", null, "-" + (m.realm || "?")));
+      group.append(span);
+    }
+    tr.append(group);
+    body.append(tr);
+  }
+  if (!runs.length) {
+    const tr = el("tr"), td = el("td", null, q ? "No runs match that character in the published list." : "No runs yet.");
+    td.colSpan = 7; tr.append(td); body.append(tr);
+  }
+  $("more").hidden = runs.length <= shown;
+  const info = index.dungeons.find(d => d.id === current.id);
+  $("stats").textContent = info.timed_runs.toLocaleString() + " timed runs collected, " +
+    info.kept_runs.toLocaleString() + " after removing repeats" +
+    (info.kept_runs > current.runs.length ? ". Showing the top " + current.runs.length.toLocaleString() + "." : ".");
+}
+
+async function loadDungeon(id) {
+  current = await (await fetch("data/dungeon-" + id + ".json")).json();
+  shown = PAGE;
+  render();
+}
+
+async function start() {
+  try {
+    index = await (await fetch("data/index.json")).json();
+  } catch (e) {
+    $("stats").textContent = "No data has been published yet.";
+    return;
+  }
+  for (const d of index.dungeons) {
+    const o = el("option", null, d.name);
+    o.value = d.id;
+    $("dungeon").append(o);
+  }
+  $("footer").textContent = "Region: " + index.region.toUpperCase() +
+    ". Data from the Blizzard API, last refreshed " +
+    (index.updated ? new Date(index.updated * 1000).toLocaleString() : "never") + ".";
+  $("dungeon").addEventListener("change", e => loadDungeon(e.target.value));
+  $("search").addEventListener("input", () => { shown = PAGE; render(); });
+  $("more").addEventListener("click", () => { shown += PAGE; render(); });
+  if (index.dungeons.length) loadDungeon(index.dungeons[0].id);
+  else $("stats").textContent = "No dungeons found.";
+}
+start();
+</script>
+</body>
+</html>
