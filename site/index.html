@@ -25,7 +25,8 @@
   .kbox.base { width:auto; padding:0 10px; font-size:14px; white-space:nowrap; }
   .kbox.up { background:color-mix(in srgb, var(--best) 22%, transparent); border-color:var(--best); }
   .kbox.down { background:color-mix(in srgb, var(--dup) 20%, transparent); border-color:var(--dup); }
-  .kplus { color:var(--muted); font-weight:700; padding:0 2px; }
+  .kplus { color:var(--muted); font-weight:700; padding:0 2px; white-space:nowrap; flex:none; }
+  .kbox { flex:none; }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
