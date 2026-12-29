@@ -410,15 +410,20 @@ async function lookup(text) {
 // ---- "What should I push next?" readout on the title page ----
 let titleData = null, planEntry = null;
 const WCL_COLORS = { "100th percentile": "#e5cc80", "75th percentile": "#a335ee", "50th percentile": "#0070ff", "25th percentile": "#19c800" };
+const wclColor = n => n >= 100 ? "#e5cc80" : n >= 99 ? "#e268a8" : n >= 95 ? "#ff8000" : n >= 75 ? "#a335ee" : n >= 50 ? "#0070ff" : n >= 25 ? "#19c800" : null;
 const runScore = (level, ms, timer) => 185 + 15 * level + 15 * Math.min(Math.max((timer - ms) / timer, 0), 0.4) / 0.4;
 const one = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function computePlan(entry) {
-  const [, , best, rating] = entry;
+  const [, , best, rating, , rank] = entry;
+  // Exact place within title range: 100 for the top-rated player, falling to 0 at the last title slot.
+  const spots = titleData.spots;
+  const pct = rank && spots && rank <= spots && (!index.title_cutoff || rating >= index.title_cutoff)
+    ? Math.floor(100 * (1 - (rank - 1) / spots)) : null;
   // Brackets from the cutoff upward, each with the rating needed to enter it.
   const steps = [...titleData.points].reverse().map(p => ({
     label: p.label, point: p,
-    rating: /cutoff/i.test(p.label) && index.title_cutoff ? index.title_cutoff : (p.band ? p.band[0] : p.rating),
+    rating: /cutoff/i.test(p.label) && index.title_cutoff ? index.title_cutoff : p.rating,
   }));
   const next = steps.find(s => s.rating > rating) || null;
   const here = [...steps].reverse().find(s => s.rating <= rating) || null;
@@ -440,7 +445,7 @@ function computePlan(entry) {
     if (r.focus) sum += r.gain;
     r.total = sum;
   }
-  return { rating, here, next, need, rows, sum, enough: sum >= need };
+  return { rating, pct, here, next, need, rows, sum, enough: sum >= need };
 }
 
 function planHead(entry, plan) {
@@ -463,7 +468,13 @@ function planHead(entry, plan) {
     span.style.color = WCL_COLORS[label];
     return span;
   };
-  if (plan.here) lead.append("You are in the ", mark(plan.here.label), " bracket.");
+  if (plan.pct !== null) {
+    const n = plan.pct, tens = n % 100, suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th";
+    const span = el("b", "pctl", n + suffix + " percentile");
+    const color = wclColor(n);
+    if (color) span.style.color = color;
+    lead.append("You are in the ", span, ".");
+  } else if (plan.here) lead.append("You are just above the title cutoff.");
   else lead.append("You are below the title cutoff.");
   if (plan.next) lead.append(" You need " + one(plan.need) + " more rating to reach the ", mark(plan.next.label), " at " + one(plan.next.rating) + ".");
   else lead.append(" That is the top bracket, so there is no next step to plan.");
