@@ -47,7 +47,7 @@ def title_report(rated, dungeons, population, official=None):
         }
 
     points = [
-        describe("Highest keys", "the top-rated players in the region", 0),
+        describe("100th percentile", "the top-rated players in the region", 0),
         describe("75th percentile", "three quarters of the way up from the cutoff", round(spots * 0.25)),
         describe("50th percentile", "the middle of title range", round(spots * 0.5)),
         describe("25th percentile", "a quarter of the way up from the cutoff", round(spots * 0.75)),
