@@ -36,6 +36,29 @@
   .barcell .fill { display:block; height:100%; background:var(--accent); }
   .barcell .count { font-variant-numeric:tabular-nums; font-weight:600; }
   .nowrap { white-space:nowrap; }
+  #plan-form { display:flex; gap:8px; margin:0 0 16px; max-width:520px; }
+  #plan-form button { margin-top:0; }
+  #plan .drafts { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 12px; color:var(--muted); font-size:13px; }
+  #plan .drafts button { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--text); cursor:pointer; margin:0; }
+  #plan .drafts button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .plan-lead { margin:0 0 12px; font-size:16px; }
+  .plan-sub { font-weight:600; margin-bottom:6px; }
+  .plan-list { margin:0 0 10px; padding-left:22px; }
+  .plan-list li { margin:6px 0; }
+  .plan-list .gain, .plan-tile .gain { color:var(--best); font-weight:600; }
+  .plan-list .gain { margin-left:10px; }
+  .plan-list .note { display:inline; margin-left:10px; }
+  #plan .note { color:var(--muted); font-size:12.5px; }
+  .plan-tile { position:relative; background-image:linear-gradient(color-mix(in srgb, var(--card) 84%, transparent), color-mix(in srgb, var(--card) 92%, transparent)), var(--art, none); background-size:cover; background-position:center 35%; opacity:.75; }
+  .plan-tile.focus { opacity:1; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .plan-tile .tag { position:absolute; top:10px; right:10px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; }
+  .plan-tile .note { display:block; margin-top:3px; }
+  table.plan-table td { padding:9px 12px; vertical-align:middle; }
+  table.plan-table tr.rest td { color:var(--muted); }
+  table.plan-table tr.focus td:first-child { box-shadow:inset 3px 0 0 var(--accent); }
+  tr.plan-line td { font-size:12.5px; color:var(--best); font-weight:600; padding:6px 12px; border-top:2px solid var(--best); }
+  .you { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; white-space:nowrap; }
+  .pctl { text-shadow:0 0 1px rgba(0,0,0,.6); }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
@@ -140,6 +163,11 @@
     <p><a href="#rankings">&larr; Back to the rankings</a></p>
     <h2 class="page">0.1% Title Breakdown</h2>
     <p class="sub" id="title-sub">Loading…</p>
+    <form id="plan-form">
+      <input id="plan-who" type="search" placeholder="Your character: Name or Name-realm" aria-label="Your character" autocomplete="off">
+      <button type="submit">What should I push?</button>
+    </form>
+    <section class="panel" id="plan" hidden></section>
     <div class="wrap">
       <table class="setups">
         <thead><tr><th>Title range</th><th class="num">Scoreband</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
@@ -388,6 +416,178 @@ async function lookup(text) {
   }
 }
 
+// ---- "What should I push next?" readout on the title page ----
+let titleData = null, planDraft = "list", planEntry = null;
+const WCL_COLORS = { "100th percentile": "#e5cc80", "75th percentile": "#a335ee", "50th percentile": "#0070ff", "25th percentile": "#1eff00" };
+const runScore = (level, ms, timer) => 185 + 15 * level + 15 * Math.min(Math.max((timer - ms) / timer, 0), 0.4) / 0.4;
+const one = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function computePlan(entry) {
+  const [, , best, rating] = entry;
+  // Brackets from the cutoff upward, each with the rating needed to enter it.
+  const steps = [...titleData.points].reverse().map(p => ({
+    label: p.label, point: p,
+    rating: /cutoff/i.test(p.label) && index.title_cutoff ? index.title_cutoff : (p.band ? p.band[0] : p.rating),
+  }));
+  const next = steps.find(s => s.rating > rating) || null;
+  const here = [...steps].reverse().find(s => s.rating <= rating) || null;
+  const target = next || steps[steps.length - 1];
+  const rows = index.dungeons.map(d => {
+    const b = best[d.id];
+    const usual = [...(target.point.dungeons[d.id] || [])].sort((x, y) => y[1] - x[1])[0];
+    if (!b) {
+      const level = (index.title_levels || {})[d.id] || (usual ? usual[0] : 2);
+      return { d, level: null, to: level, gain: 185 + 15 * level, ease: -1, usual: usual ? usual[0] : null };
+    }
+    const cur = d.timer_ms ? runScore(b[0], b[1], d.timer_ms) : 185 + 15 * b[0];
+    return { d, level: b[0], to: b[0] + 1, gain: 185 + 15 * (b[0] + 1) - cur, ease: b[2], usual: usual ? usual[0] : null };
+  }).sort((x, y) => y.ease - x.ease);
+  const need = next ? next.rating - rating : 0;
+  let sum = 0;
+  for (const r of rows) {
+    r.focus = next !== null && sum < need;
+    if (r.focus) sum += r.gain;
+    r.total = sum;
+  }
+  return { rating, here, next, need, rows, sum, enough: sum >= need };
+}
+
+function planHead(entry, plan) {
+  const [name, realm, , rating, specId] = entry;
+  const spec = index.specs[specId];
+  const box = el("div");
+  const h = el("h2"), who = el("span", "cname", name);
+  if (spec && CLASS_COLORS[spec.class]) who.style.color = CLASS_COLORS[spec.class];
+  h.append(who, " ", el("small", null, realmName(realm)), el("span", "rating", one(rating)));
+  const head = el("div", "panel-head");
+  const close = el("button", null, "Close");
+  close.type = "button";
+  close.addEventListener("click", () => { $("plan").hidden = true; planEntry = null; markYou(null); });
+  head.append(h, close);
+  const where = plan.here ? "You are in the " + plan.here.label.toLowerCase() + " bracket." : "You are below the title cutoff.";
+  const goal = plan.next
+    ? " You need " + one(plan.need) + " more rating to reach the " + plan.next.label.toLowerCase().replace("cutoff", "title cutoff") + " at " + one(plan.next.rating) + "."
+    : " That is the top bracket, so there is no next step to plan.";
+  box.append(head, el("p", "plan-lead", where + goal));
+  return box;
+}
+const easeText = r => r.ease < 0 ? "no timed run yet" : r.ease.toLocaleString() + " characters have a higher key here";
+const stepText = r => (r.level === null ? "Time a +" + r.to : "+" + r.level + " \u2192 +" + r.to);
+
+function planList(plan) {
+  const box = el("div");
+  const list = el("ol", "plan-list");
+  for (const r of plan.rows.filter(r => r.focus)) {
+    const li = el("li");
+    li.append(el("b", null, r.d.name + ": " + stepText(r)), el("span", "gain", "at least +" + one(r.gain) + " rating"), el("span", "note", easeText(r)));
+    list.append(li);
+  }
+  box.append(el("div", "plan-sub", "Easiest keys to push, in order:"), list);
+  box.append(el("p", "note", plan.enough
+    ? "Together that is at least +" + one(plan.sum) + " rating, enough to get there. A faster time earns a little more."
+    : "One more level in every dungeon adds at least +" + one(plan.sum) + ", which is not enough yet. After these, repeat from the top."));
+  const rest = plan.rows.filter(r => !r.focus);
+  if (rest.length) box.append(el("p", "note", "Not needed for this step, easiest first: " + rest.map(r => r.d.name + " +" + r.to).join(", ") + "."));
+  return box;
+}
+function planTiles(plan) {
+  const grid = el("div", "grid");
+  for (const r of plan.rows) {
+    const tile = el("div", "tile plan-tile" + (r.focus ? " focus" : ""));
+    if (r.d.art) tile.style.setProperty("--art", 'url("' + r.d.art + '")');
+    tile.append(el("h3", null, r.d.name));
+    if (r.focus) tile.append(el("span", "tag", "Push this"));
+    tile.append(el("div", "key", stepText(r)), el("div", "gain", "at least +" + one(r.gain) + " rating"), el("div", "note", easeText(r)));
+    if (r.usual !== null) tile.append(el("div", "note", "Next bracket usually has +" + r.usual));
+    grid.append(tile);
+  }
+  return grid;
+}
+function planTable(plan) {
+  const wrap = el("div", "wrap"), table = el("table", "plan-table"), head = el("tr");
+  for (const [text, cls] of [["Easiest first", null], ["Your key", "num"], ["Next bracket usually", "num"], ["Push to", "num"], ["Rating gained", "num"], ["Running total", "num"], ["Characters with a higher key", null]]) head.append(el("th", cls, text));
+  table.append(el("thead")); table.lastChild.append(head);
+  const body = el("tbody");
+  const most = Math.max(1, ...plan.rows.map(r => r.ease));
+  let marked = false;
+  for (const r of plan.rows) {
+    if (!r.focus && !marked && plan.next) {
+      marked = true;
+      const line = el("tr", "plan-line"), cell = el("td", null, plan.enough ? "Enough to reach the " + plan.next.label.toLowerCase().replace("cutoff", "title cutoff") + ". The rest are optional." : "");
+      cell.colSpan = 7; line.append(cell); body.append(line);
+    }
+    const tr = el("tr", r.focus ? "focus" : "rest");
+    const bar = el("td", "barcell"), fill = el("span", "fill");
+    fill.style.width = Math.max(0, Math.round(100 * r.ease / most)) + "%";
+    bar.append(el("span", "bar"), el("span", "count", r.ease < 0 ? "\u2014" : r.ease.toLocaleString()));
+    bar.firstChild.append(fill);
+    tr.append(el("td", null, r.d.name), el("td", "num", r.level === null ? "\u2014" : "+" + r.level), el("td", "num", r.usual === null ? "\u2014" : "+" + r.usual),
+      el("td", "num", "+" + r.to), el("td", "num", "+" + one(r.gain)), el("td", "num", r.focus ? "+" + one(r.total) : ""), bar);
+    tr.children[0].style.fontWeight = 600;
+    body.append(tr);
+  }
+  table.append(body); wrap.append(table);
+  return wrap;
+}
+// Mark the character's bracket in the table above.
+function markYou(label) {
+  for (const tr of document.querySelectorAll("#title-points tr.band")) {
+    const tag = tr.querySelector(".you");
+    if (tag) tag.remove();
+    if (label && tr.dataset.label === label) tr.firstChild.append(el("span", "you", "You are here"));
+  }
+}
+function showPlan(entry) {
+  planEntry = entry;
+  const panel = $("plan"), plan = computePlan(entry);
+  panel.hidden = false;
+  const drafts = el("div", "drafts");
+  drafts.append("Draft layouts:");
+  for (const [id, text] of [["list", "A. Checklist"], ["tiles", "B. Dungeon tiles"], ["table", "C. Table"]]) {
+    const b = el("button", id === planDraft ? "on" : null, text);
+    b.type = "button";
+    b.addEventListener("click", () => { planDraft = id; showPlan(entry); });
+    drafts.append(b);
+  }
+  const body = !plan.next ? el("div") : planDraft === "tiles" ? planTiles(plan) : planDraft === "table" ? planTable(plan) : planList(plan);
+  panel.replaceChildren(drafts, planHead(entry, plan), body);
+  markYou(plan.here ? plan.here.label : null);
+}
+async function planLookup(text) {
+  const parts = text.trim().split("-");
+  const name = parts[0].trim().toLowerCase();
+  const realm = parts.slice(1).join("-").trim().toLowerCase();
+  if (!name || !index || !titleData) return;
+  const panel = $("plan");
+  panel.hidden = false;
+  panel.replaceChildren(el("p", "note", "Looking up " + parts[0].trim() + "\u2026"));
+  let entries = [];
+  try {
+    entries = await (await fetch("data/chars/" + shardOf(name, index.character_shards) + ".json")).json();
+  } catch (e) {
+    panel.replaceChildren(el("p", null, "Character lookup is not available right now."));
+    return;
+  }
+  let found = entries.filter(e => e[0].toLowerCase() === name);
+  if (realm) found = found.filter(e => squash(e[1]).startsWith(squash(realm)) || squash(realmName(e[1])).startsWith(squash(realm)));
+  if (!found.length) {
+    panel.replaceChildren(el("p", null, "No timed runs found for " + text.trim() + ". Check the spelling, including any special letters."));
+  } else if (found.length === 1) {
+    showPlan(found[0]);
+  } else {
+    const choices = el("div", "choices");
+    found.sort((a, b) => (a[1] || "").localeCompare(b[1] || ""));
+    for (const e of found) {
+      const b = el("button", null, e[0] + "-" + realmName(e[1]));
+      b.type = "button";
+      b.addEventListener("click", () => showPlan(e));
+      choices.append(b);
+    }
+    panel.replaceChildren(el("p", null, found.length + " characters named " + found[0][0] + ". Pick a realm:"), choices);
+  }
+}
+document.getElementById("plan-form").addEventListener("submit", e => { e.preventDefault(); planLookup(document.getElementById("plan-who").value); });
+
 let titleLoaded = false;
 const setupText = keys => keys.map(([level, n]) => n + "\u00d7 +" + level).join(", ");
 
@@ -414,6 +614,7 @@ async function loadTitle() {
     return;
   }
   titleLoaded = true;
+  titleData = t;
   const r = t.raiderio;
   $("title-sub").textContent = (r
     ? "Title cutoff rating " + r.rating.toLocaleString() + " per Raider.IO."
@@ -428,7 +629,10 @@ async function loadTitle() {
     tr.setAttribute("role", "button");
     tr.setAttribute("aria-expanded", "false");
     const where = el("td");
-    where.append(el("b", null, p.label));
+    const name = el("b", WCL_COLORS[p.label] ? "pctl" : null, p.label);
+    if (WCL_COLORS[p.label]) name.style.color = WCL_COLORS[p.label];
+    where.append(name);
+    tr.dataset.label = p.label;
     const fmt = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const rating = el("td", "num");
     rating.append(el("span", "nowrap", p.band ? fmt(p.band[0]) + " \u2013 " + fmt(p.band[1]) : fmt(p.rating)));
