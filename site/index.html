@@ -88,11 +88,10 @@
   th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   tr:last-child td { border-bottom:0; }
-  .role { display:inline-block; margin-right:22px; }
-  .role:last-child { margin-right:0; }
-  .member { display:inline-block; margin-right:10px; white-space:nowrap; }
-  .role .member:last-child { margin-right:0; }
-  .member img { width:18px; height:18px; border-radius:3px; vertical-align:-4px; margin-right:4px; }
+  .group { display:grid; grid-template-columns:repeat(3, 190px); gap:4px 14px; }
+  .member { display:flex; align-items:center; gap:5px; min-width:0; }
+  .member .icon { width:18px; height:18px; border-radius:3px; flex:none; }
+  .member .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .member small { color:var(--muted); }
   .member { color:var(--dup); }
   .member.best { color:var(--best); font-weight:600; }
@@ -205,22 +204,29 @@ function render() {
     const group = el("td");
     const roleOf = m => ROLES.indexOf((index.specs[m.spec] || {}).role);
     const ordered = r.members.map((m, i) => [roleOf(m) < 0 ? ROLES.length : roleOf(m), i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    let roleBox = null, lastRole = null;
+    // Top row: tank then healer. Bottom row: damage. Fixed columns so the icons line up down the page.
+    const grid = el("div", "group");
+    const used = new Set();
     for (const [role, , m] of ordered) {
-      if (role !== lastRole) { roleBox = el("span", "role"); group.append(roleBox); lastRole = role; }
       const span = el("span", "member");
       const spec = index.specs[m.spec];
+      const img = el(spec && spec.icon ? "img" : "span", "icon");
       if (spec && spec.icon) {
-        const img = el("img");
         img.src = spec.icon; img.alt = spec.name + " " + spec.class; img.title = img.alt; img.loading = "lazy";
-        img.addEventListener("error", () => img.remove());
-        span.append(img);
+        img.addEventListener("error", () => { img.style.visibility = "hidden"; });
       }
+      span.append(img);
       if (r.best.includes(m.id)) span.classList.add("best");
       if (q && label(m).toLowerCase().includes(q)) span.classList.add("match");
-      span.append(el("span", null, m.name || "?"), el("small", null, "-" + realmName(m.realm)));
-      roleBox.append(span);
+      const text = el("span", "who");
+      text.append(m.name || "?", el("small", null, "-" + realmName(m.realm)));
+      span.title = label(m) + (spec ? " \u00b7 " + spec.name + " " + spec.class : "");
+      span.append(text);
+      if (role <= 1 && !used.has(role)) { used.add(role); span.style.gridRow = 1; span.style.gridColumn = role + 1; }
+      else span.style.gridRow = 2;
+      grid.append(span);
     }
+    group.append(grid);
     tr.append(group);
     body.append(tr);
   }
