@@ -31,10 +31,11 @@
   table.diff tr.art { background-image:linear-gradient(to right, color-mix(in srgb, var(--card) 80%, transparent) 0%, color-mix(in srgb, var(--card) 90%, transparent) 45%, var(--card) 75%), var(--art); background-size:cover; background-position:center 35%; }
   table.diff .tag { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid; }
   .tag.easy { color:var(--best); } .tag.hard { color:var(--dup); }
-  .barcell { min-width:280px; white-space:nowrap; }
+  .barcell { min-width:320px; white-space:nowrap; }
   th.sortable { cursor:pointer; user-select:none; }
+  th input.level { width:56px; min-width:0; flex:none; display:inline-block; font:inherit; font-weight:700; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:3px 4px; margin:0 2px; text-align:center; }
   th.sortable:hover { color:var(--text); }
-  .barcell .bar { display:inline-block; width:140px; height:10px; border-radius:5px; background:var(--line); vertical-align:middle; margin-right:10px; overflow:hidden; }
+  .barcell .bar { display:inline-block; width:180px; height:10px; border-radius:5px; background:var(--line); vertical-align:middle; margin-right:10px; overflow:hidden; }
   .barcell .fill { display:block; height:100%; background:var(--accent); }
   .barcell .count { font-variant-numeric:tabular-nums; font-weight:600; }
   .nowrap { white-space:nowrap; }
@@ -647,21 +648,25 @@ async function loadTitle() {
   const diff = t.difficulty;
   if (!diff) { $("top-sub").textContent = "Not available right now."; return; }
   const [lv, lvUp] = diff.levels;
-  $("top-sub").textContent = "Ordered by how many characters have timed a +" + lvUp + " or higher in each dungeon.";
-  const rows = index.dungeons.map(d => [d, diff.dungeons[d.id] || [0, 0]]);
+  // Characters who have timed the chosen key level or higher, per dungeon.
+  const countAt = (id, level) => {
+    const all = (diff.at_or_above || {})[id];
+    if (all) return all[level] || 0;
+    const c = diff.dungeons[id] || [0, 0];
+    return level === lvUp ? c[1] : level === lv ? c[0] : 0;
+  };
+  let level = lvUp, sortDir = 1;
+  const rows = index.dungeons.map(d => [d, 0]);
   const table = el("table", "diff"), head = el("tr"), dbody = el("tbody");
-  // Click a count column to sort by it; click again to reverse.
-  let sortCol = 1, sortDir = 1;
-  const heads = {};
+  const arrow = el("span", "arrow");
   const draw = () => {
-    const other = 1 - sortCol;
-    rows.sort((x, y) => sortDir * (x[1][sortCol] - y[1][sortCol] || x[1][other] - y[1][other]));
-    for (const k of [0, 1]) {
-      heads[k].querySelector(".arrow").textContent = k === sortCol ? (sortDir > 0 ? " \u25B2" : " \u25BC") : "";
-      heads[k].setAttribute("aria-sort", k === sortCol ? (sortDir > 0 ? "ascending" : "descending") : "none");
-    }
+    $("top-sub").textContent = "Ordered by how many characters have timed a +" + level + " or higher in each dungeon.";
+    for (const r of rows) r[1] = countAt(r[0].id, level);
+    rows.sort((x, y) => sortDir * (x[1] - y[1]) || x[0].name.localeCompare(y[0].name));
+    arrow.textContent = sortDir > 0 ? " \u25B2" : " \u25BC";
+    const most = Math.max(1, ...rows.map(r => r[1]));
     dbody.replaceChildren();
-    rows.forEach(([d, c], i) => {
+    rows.forEach(([d, n], i) => {
       const tr = el("tr");
       if (d.art) {
         // Faint dungeon artwork behind the row, fading out toward the numbers.
@@ -670,33 +675,33 @@ async function loadTitle() {
       }
       const name = el("td");
       name.append(el("b", null, d.name));
-      const barCell = k => {
-        const most = Math.max(1, ...rows.map(r => r[1][k]));
-        const bar = el("td", "barcell"), fill = el("span", "fill");
-        fill.style.width = Math.round(100 * c[k] / most) + "%";
-        bar.append(el("span", "bar"), el("span", "count", c[k].toLocaleString() + " characters"));
-        bar.firstChild.append(fill);
-        return bar;
-      };
+      const bar = el("td", "barcell"), fill = el("span", "fill");
+      fill.style.width = Math.round(100 * n / most) + "%";
+      bar.append(el("span", "bar"), el("span", "count", n.toLocaleString() + " characters"));
+      bar.firstChild.append(fill);
       const run = titleAll.top_runs[d.id];
-      tr.append(el("td", "num", String(i + 1)), name, barCell(1), barCell(0), el("td", "num", run ? "+" + run[0] : "\u2014"));
+      tr.append(el("td", "num", String(i + 1)), name, bar, el("td", "num", run ? "+" + run[0] : "\u2014"));
       dbody.append(tr);
     });
   };
-  for (const [text, cls, col] of [["", "num"], ["Dungeon", null], ["Timed +" + lvUp + " or higher", null, 1], ["Timed +" + lv + " or higher", null, 0], ["Highest timed", "num"]]) {
-    const th = el("th", cls, text);
-    if (col !== undefined) {
-      th.classList.add("sortable");
-      th.tabIndex = 0;
-      th.title = "Click to sort";
-      th.append(el("span", "arrow"));
-      const pick = () => { if (sortCol === col) sortDir = -sortDir; else { sortCol = col; sortDir = 1; } draw(); };
-      th.addEventListener("click", pick);
-      th.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
-      heads[col] = th;
-    }
-    head.append(th);
-  }
+  // The key level can be typed into the column heading.
+  const pickLevel = el("input", "level");
+  pickLevel.type = "number";
+  pickLevel.min = 2;
+  pickLevel.max = 40;
+  pickLevel.value = level;
+  pickLevel.setAttribute("aria-label", "Key level");
+  pickLevel.addEventListener("click", e => e.stopPropagation());
+  pickLevel.addEventListener("keydown", e => e.stopPropagation());
+  pickLevel.addEventListener("input", () => {
+    const n = parseInt(pickLevel.value, 10);
+    if (n >= 2 && n <= 40) { level = n; draw(); }
+  });
+  const timed = el("th", "sortable");
+  timed.title = "Type a key level, or click the heading to reverse the order";
+  timed.append("Timed +", pickLevel, " or higher", arrow);
+  timed.addEventListener("click", () => { sortDir = -sortDir; draw(); });
+  head.append(el("th", "num", ""), el("th", null, "Dungeon"), timed, el("th", "num", "Highest timed"));
   table.append(el("thead")); table.lastChild.append(head);
   draw();
   table.append(dbody);

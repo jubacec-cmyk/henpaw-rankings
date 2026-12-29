@@ -166,7 +166,18 @@ def main():
                 counts[d][0] += 1
             if best[0] > base:
                 counts[d][1] += 1
-    report["difficulty"] = {"levels": [base, base + 1], "dungeons": counts}
+    # For any key level: how many characters have timed that level or higher.
+    best_levels = {str(d): Counter() for d, _, _ in dungeons}
+    for entry in characters.values():
+        for d, best in entry[2].items():
+            best_levels[d][best[0]] += 1
+    at_or_above = {}
+    for d, seen in best_levels.items():
+        running, at_or_above[d] = 0, {}
+        for level in sorted(seen, reverse=True):
+            running += seen[level]
+            at_or_above[d][str(level)] = running
+    report["difficulty"] = {"levels": [base, base + 1], "dungeons": counts, "at_or_above": at_or_above}
     with open(os.path.join(args.out, "title.json"), "w") as f:
         json.dump(report, f, separators=(",", ":"), ensure_ascii=False)
     print(f"title: {report['spots']} spots, cutoff {report['cutoff_rating']}")
