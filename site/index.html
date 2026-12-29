@@ -99,6 +99,10 @@
   .member small { color:var(--muted); }
   .member { color:var(--better); }
   .member.best { color:var(--best); font-weight:600; }
+  .member.jump { cursor:pointer; }
+  .member.jump:hover .who, .member.jump:focus .who { text-decoration:underline; }
+  .member.jump:focus { outline:none; }
+  tr.jumped td { background:var(--hi); }
   .member.match { background:var(--hi); border-radius:4px; padding:0 3px; }
   button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--accent); cursor:pointer; margin-top:12px; }
   footer { color:var(--muted); font-size:13px; margin-top:auto; padding-top:32px; }
@@ -185,6 +189,19 @@ const realmName = slug => (index && index.realms && index.realms[slug]) ||
 const squash = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const label = m => (m.name || "?") + "-" + realmName(m.realm);
 
+let jumpRank = null;
+// Show and highlight the run that is the given character's best in this dungeon.
+function jumpToBest(id) {
+  const at = current.runs.findIndex(r => r.best.includes(id));
+  if (at < 0) return;
+  $("search").value = "";
+  shown = Math.max(shown, Math.ceil((at + 1) / PAGE) * PAGE);
+  jumpRank = current.runs[at].rank;
+  render();
+  const row = document.querySelector('#rows tr[data-rank="' + jumpRank + '"]');
+  if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
 function render() {
   const q = $("search").value.trim().toLowerCase();
   const runs = q
@@ -194,6 +211,8 @@ function render() {
   body.replaceChildren();
   for (const r of runs.slice(0, shown)) {
     const tr = el("tr");
+    tr.dataset.rank = r.rank;
+    if (r.rank === jumpRank) tr.classList.add("jumped");
     tr.append(
       el("td", "num tip", "#" + r.rank),
       el("td", "num", "+" + r.level),
@@ -226,10 +245,19 @@ function render() {
       }
       span.append(img);
       if (r.best.includes(m.id)) span.classList.add("best");
+      else {
+        // Blue name: clicking it goes to this character's best run.
+        span.classList.add("jump");
+        span.tabIndex = 0;
+        span.setAttribute("role", "link");
+        const go = () => jumpToBest(m.id);
+        span.addEventListener("click", go);
+        span.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+      }
       if (q && label(m).toLowerCase().includes(q)) span.classList.add("match");
       const text = el("span", "who");
       text.append(m.name || "?", el("small", null, "-" + realmName(m.realm)));
-      span.title = label(m) + (spec ? " \u00b7 " + spec.name + " " + spec.class : "");
+      span.title = label(m) + (spec ? " \u00b7 " + spec.name + " " + spec.class : "") + (r.best.includes(m.id) ? "" : " \u00b7 click to see their best run");
       span.append(text);
       if (role <= 1 && !used.has(role)) { used.add(role); span.style.gridRow = 1; span.style.gridColumn = role + 1; }
       else span.style.gridRow = 2;
@@ -479,6 +507,7 @@ function route() {
 async function loadDungeon(id) {
   current = await (await fetch("data/dungeon-" + id + ".json")).json();
   shown = PAGE;
+  jumpRank = null;
   render();
 }
 
@@ -499,7 +528,7 @@ async function start() {
     ". Data from the Blizzard API, last refreshed " +
     (index.updated ? new Date(index.updated * 1000).toLocaleString() : "never") + ".";
   $("dungeon").addEventListener("change", e => loadDungeon(e.target.value));
-  $("search").addEventListener("input", () => { shown = PAGE; render(); });
+  $("search").addEventListener("input", () => { shown = PAGE; jumpRank = null; render(); });
   $("more").addEventListener("click", () => { shown += PAGE; render(); });
   $("lookup").addEventListener("submit", e => { e.preventDefault(); lookup($("who").value); });
   addEventListener("hashchange", route);
