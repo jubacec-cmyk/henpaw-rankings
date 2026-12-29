@@ -149,8 +149,6 @@
         <th class="num" title="Rank among all timed runs">Raw rank</th>
         <th class="num">Key</th>
         <th class="num">Time</th>
-        <th class="num">Left</th>
-        <th>Date</th>
         <th>Group (green = best run, red = they have a better run)</th>
       </tr></thead>
       <tbody id="rows"></tbody>
@@ -198,8 +196,6 @@ function render() {
       el("td", "num", "#" + r.overall),
       el("td", "num", "+" + r.level),
       el("td", "num", clock(r.ms)),
-      el("td", "num", current.timer_ms ? clock(current.timer_ms - r.ms) : ""),
-      el("td", null, new Date(r.at).toLocaleDateString()),
     );
     const group = el("td");
     const roleOf = m => ROLES.indexOf((index.specs[m.spec] || {}).role);
@@ -234,7 +230,7 @@ function render() {
   }
   if (!runs.length) {
     const tr = el("tr"), td = el("td", null, q ? "No runs match that character in the published list." : "No runs yet.");
-    td.colSpan = 7; tr.append(td); body.append(tr);
+    td.colSpan = 5; tr.append(td); body.append(tr);
   }
   $("more").hidden = runs.length <= shown;
   const info = index.dungeons.find(d => d.id === current.id);
