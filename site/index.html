@@ -34,6 +34,7 @@
   .barcell .bar { display:inline-block; width:180px; height:10px; border-radius:5px; background:var(--line); vertical-align:middle; margin-right:10px; overflow:hidden; }
   .barcell .fill { display:block; height:100%; background:var(--accent); }
   .barcell .count { font-variant-numeric:tabular-nums; font-weight:600; }
+  .nowrap { white-space:nowrap; }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
@@ -387,11 +388,10 @@ async function loadTitle() {
     tr.setAttribute("role", "button");
     tr.setAttribute("aria-expanded", "false");
     const where = el("td");
-    where.append(el("b", null, p.label));
+    where.append(el("b", null, (/percentile/i.test(p.label) ? "~" : "") + p.label));
     const fmt = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const rating = el("td", "num");
-    rating.append(el("b", null, fmt(p.rating)));
-    if (p.band) rating.append(el("span", "note", fmt(p.band[0]) + " \u2013 " + fmt(p.band[1])));
+    rating.append(el("b", "nowrap", p.band ? fmt(p.band[0]) + " \u2013 " + fmt(p.band[1]) : fmt(p.rating)));
     tr.append(where, rating);
     for (let i = 0; i < 3; i++) {
       const s = p.setups[i], td = el("td");
