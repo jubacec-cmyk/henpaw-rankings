@@ -202,6 +202,13 @@ function jumpToBest(id) {
   if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
+// Clicking anywhere off the highlighted row removes the highlight.
+document.addEventListener("click", e => {
+  if (jumpRank === null || e.target.closest("tr.jumped, .member.jump")) return;
+  jumpRank = null;
+  for (const tr of document.querySelectorAll("tr.jumped")) tr.classList.remove("jumped");
+});
+
 function render() {
   const q = $("search").value.trim().toLowerCase();
   const runs = q
