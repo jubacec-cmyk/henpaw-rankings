@@ -455,11 +455,19 @@ function planHead(entry, plan) {
   close.type = "button";
   close.addEventListener("click", () => { $("plan").hidden = true; planEntry = null; markYou(null); });
   head.append(h, close);
-  const where = plan.here ? "You are in the " + plan.here.label.toLowerCase() + " bracket." : "You are below the title cutoff.";
-  const goal = plan.next
-    ? " You need " + one(plan.need) + " more rating to reach the " + plan.next.label.toLowerCase().replace("cutoff", "title cutoff") + " at " + one(plan.next.rating) + "."
-    : " That is the top bracket, so there is no next step to plan.";
-  box.append(head, el("p", "plan-lead", where + goal));
+  const lead = el("p", "plan-lead");
+  const mark = label => {
+    const text = label.toLowerCase().replace("cutoff", "title cutoff");
+    if (!WCL_COLORS[label]) return text;
+    const span = el("b", "pctl", text);
+    span.style.color = WCL_COLORS[label];
+    return span;
+  };
+  if (plan.here) lead.append("You are in the ", mark(plan.here.label), " bracket.");
+  else lead.append("You are below the title cutoff.");
+  if (plan.next) lead.append(" You need " + one(plan.need) + " more rating to reach the ", mark(plan.next.label), " at " + one(plan.next.rating) + ".");
+  else lead.append(" That is the top bracket, so there is no next step to plan.");
+  box.append(head, lead);
   return box;
 }
 const easeText = r => r.ease < 0 ? "no timed run yet" : r.ease.toLocaleString() + " characters have a higher key here";
