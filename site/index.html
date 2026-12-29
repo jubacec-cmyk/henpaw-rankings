@@ -139,8 +139,8 @@
       <p class="sub" id="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
     </div>
   </div>
+  <p id="back-home" hidden><a href="#title">&larr; Back to the title breakdown</a></p>
   <div id="view-lookup" hidden>
-    <p><a href="#rankings">&larr; Back to the rankings</a></p>
     <h2 class="page">Character lookup</h2>
     <p class="sub">See a character's best timed run in each dungeon, and how many characters are ahead of it.</p>
     <form id="lookup">
@@ -716,6 +716,7 @@ function route() {
   $("view-title").hidden = view !== "title";
   $("view-rankings").hidden = view !== "rankings";
   $("sub").hidden = view !== "rankings";
+  $("back-home").hidden = view === "title";
   $("backdrop").hidden = view !== "rankings";
   sizeBackdrop();
   if (view === "lookup") $("who").focus();
