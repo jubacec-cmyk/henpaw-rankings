@@ -699,7 +699,7 @@ async function loadTitle() {
   });
   const timed = el("th", "sortable");
   timed.title = "Type a key level, or click the heading to reverse the order";
-  timed.append("Timed +", pickLevel, " or higher", arrow);
+  timed.append("Key level ", pickLevel, arrow);
   timed.addEventListener("click", () => { sortDir = -sortDir; draw(); });
   head.append(el("th", "num", ""), el("th", null, "Dungeon"), timed, el("th", "num", "Highest timed"));
   table.append(el("thead")); table.lastChild.append(head);
