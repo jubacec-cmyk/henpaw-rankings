@@ -123,8 +123,12 @@ def main():
         timers[dungeon_id] = timer
         # Official artwork for the dungeon, used as a faint backdrop on the site.
         instance = (detail.get("dungeon") or {}).get("id")
-        media = (api.get(f"/data/wow/media/journal-instance/{instance}", namespace="static")
-                 if instance else None) or {}
+        try:  # artwork is decoration: never let it stop the collection
+            media = (api.get(f"/data/wow/media/journal-instance/{instance}", namespace="static")
+                     if instance else None) or {}
+        except Exception as err:
+            print(f"No artwork for {name}: {err}")
+            media = {}
         art[str(dungeon_id)] = next(
             (x["value"] for x in media.get("assets", []) if x.get("key") == "tile"), None)
         db.execute("INSERT OR REPLACE INTO dungeons VALUES (?,?,?)",

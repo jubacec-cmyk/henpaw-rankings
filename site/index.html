@@ -53,7 +53,7 @@
   .plan-legend b { color:var(--edge); }
   .plan-tile .note { display:block; margin-top:3px; }
   .you { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; white-space:nowrap; }
-  .pctl { text-shadow:0 0 1px rgba(0,0,0,.6); }
+  @media (prefers-color-scheme: light) { .pctl { filter:brightness(.72) saturate(1.4); } }
   tr.band { cursor:pointer; }
   tr.band:hover, tr.band:focus-visible, tr.band.open { background:color-mix(in srgb, var(--accent) 9%, transparent); outline:none; }
   td.caret { color:var(--muted); width:28px; text-align:center; transition:transform .15s; }
@@ -138,22 +138,12 @@
   <div class="top">
     <div>
       <h1><a class="home" href="#title">Henpaw Rankings</a>
-        <a class="glass" href="#lookup" title="Look up a character" aria-label="Look up a character"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
         <a class="glass" href="#rankings" title="Run rankings" aria-label="Run rankings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/></svg></a>
       </h1>
       <p class="sub" id="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
     </div>
   </div>
   <p id="back-home" hidden><a href="#title">&larr; Back to the title breakdown</a></p>
-  <div id="view-lookup" hidden>
-    <h2 class="page">Character lookup</h2>
-    <p class="sub">See a character's best timed run in each dungeon, and how many characters are ahead of it.</p>
-    <form id="lookup">
-      <input id="who" type="search" placeholder="Character name, or Name-realm" aria-label="Character name" autocomplete="off">
-      <button type="submit">Look up</button>
-    </form>
-    <section class="panel" id="panel" hidden></section>
-  </div>
   <div id="view-title" hidden>
     <h2 class="page">0.1% Title Breakdown</h2>
     <p class="sub" id="title-sub">Loading…</p>
@@ -319,97 +309,6 @@ function shardOf(name, shards) {
   return h % shards;
 }
 
-function panelHead(title, sub) {
-  const head = el("div", "panel-head"), h2 = el("h2", null, title);
-  if (sub) h2.append(el("small", null, sub));
-  const close = el("button", null, "Close");
-  close.type = "button";
-  close.addEventListener("click", () => { $("panel").hidden = true; });
-  head.append(h2, close);
-  return head;
-}
-
-function showCharacter(entry) {
-  const [name, realm, best, rating, specId, rank, classRank, roleRank] = entry;
-  const spec = index.specs[specId] || {};
-  const titleLevels = index.title_levels || {};
-  const grid = el("div", "grid");
-  for (const d of index.dungeons) {
-    const run = best[d.id];
-    const tile = el("div", run ? "tile" : "tile none");
-    if (d.art) { tile.classList.add("art"); tile.style.setProperty("--art", 'url("' + d.art + '")'); }
-    tile.append(el("h3", null, d.name));
-    if (!run) {
-      tile.append(el("div", null, "No timed run"));
-    } else {
-      const [level, ms, higher, faster] = run;
-      const isTitle = titleLevels[d.id] != null && level >= titleLevels[d.id];
-      const key = el("div", isTitle ? "key title-key" : "key", "+" + level);
-      if (isTitle) key.title = "Title-level key: at or above the +" + titleLevels[d.id] + " most players at the title cutoff have here";
-      tile.append(key);
-      tile.append(el("div", "time", clock(ms) + (d.timer_ms ? " (" + clock(d.timer_ms - ms) + " left)" : "")));
-      const a = el("div", "count"), b = el("div", "count");
-      a.append(el("b", null, higher.toLocaleString()), " characters timed a higher key");
-      b.append(el("b", null, faster.toLocaleString()), " characters timed a +" + level + " faster");
-      tile.append(a, b);
-    }
-    grid.append(tile);
-  }
-  const legend = el("div", "legend");
-  legend.append(el("span", null, "Orange"), " = key most players at the .1% cutoff have.");
-  const head = panelHead(name, " " + realmName(realm));
-  const h2 = head.querySelector("h2");
-  if (spec.class && CLASS_COLORS[spec.class]) {
-    h2.firstChild.replaceWith(Object.assign(el("span", "cname", name), { title: spec.name + " " + spec.class }));
-    h2.firstChild.style.color = CLASS_COLORS[spec.class];
-  }
-  if (rating != null) {
-    h2.append(el("span", "rating", rating.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
-    if (index.title_cutoff) {
-      const diff = rating - index.title_cutoff;
-      h2.append(el("span", "cutdiff " + (diff >= 0 ? "above" : "below"),
-        (diff >= 0 ? "+" : "\u2212") + Math.abs(diff).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) +
-        (diff >= 0 ? " above title cutoff" : " below title cutoff")));
-    }
-  }
-  $("panel").replaceChildren(head, grid, legend);
-  $("panel").hidden = false;
-}
-
-async function lookup(text) {
-  const parts = text.trim().split("-");
-  const name = parts[0].trim().toLowerCase();
-  const realm = parts.slice(1).join("-").trim().toLowerCase();
-  if (!name || !index) return;
-  const panel = $("panel");
-  panel.hidden = false;
-  panel.replaceChildren(panelHead("Looking up " + parts[0].trim() + "\u2026"));
-  let entries = [];
-  try {
-    entries = await (await fetch("data/chars/" + shardOf(name, index.character_shards) + ".json")).json();
-  } catch (e) {
-    panel.replaceChildren(panelHead("Character lookup is not available right now"));
-    return;
-  }
-  let found = entries.filter(e => e[0].toLowerCase() === name);
-  if (realm) found = found.filter(e => squash(e[1]).startsWith(squash(realm)) || squash(realmName(e[1])).startsWith(squash(realm)));
-  if (!found.length) {
-    panel.replaceChildren(panelHead("No timed runs found for " + text.trim()),
-      el("div", null, "Check the spelling, including any special letters. Only US characters with a timed run this season are listed."));
-  } else if (found.length === 1) {
-    showCharacter(found[0]);
-  } else {
-    const choices = el("div", "choices");
-    found.sort((a, b) => (a[1] || "").localeCompare(b[1] || ""));
-    for (const e of found) {
-      const b = el("button", null, e[0] + "-" + realmName(e[1]));
-      b.type = "button";
-      b.addEventListener("click", () => showCharacter(e));
-      choices.append(b);
-    }
-    panel.replaceChildren(panelHead(found.length + " characters named " + found[0][0], " \u00b7 pick a realm"), choices);
-  }
-}
 
 // ---- "What should I push next?" readout on the title page ----
 let titleData = null, planEntry = null;
@@ -727,15 +626,13 @@ function sizeBackdrop() {
 window.addEventListener("resize", sizeBackdrop);
 
 function route() {
-  const view = location.hash === "#lookup" ? "lookup" : location.hash === "#rankings" ? "rankings" : "title";
-  $("view-lookup").hidden = view !== "lookup";
+  const view = location.hash === "#rankings" ? "rankings" : "title";
   $("view-title").hidden = view !== "title";
   $("view-rankings").hidden = view !== "rankings";
   $("sub").hidden = view !== "rankings";
   $("back-home").hidden = view === "title";
   $("backdrop").hidden = view !== "rankings";
   sizeBackdrop();
-  if (view === "lookup") $("who").focus();
   if (view === "title") loadTitle();
 }
 
@@ -769,7 +666,6 @@ async function start() {
   $("dungeon").addEventListener("change", e => loadDungeon(e.target.value));
   $("search").addEventListener("input", () => { shown = PAGE; jumpRank = null; render(); });
   $("more").addEventListener("click", () => { shown += PAGE; render(); });
-  $("lookup").addEventListener("submit", e => { e.preventDefault(); lookup($("who").value); });
   addEventListener("hashchange", route);
   route();
   if (index.dungeons.length) loadDungeon(index.dungeons[0].id);
