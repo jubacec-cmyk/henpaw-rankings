@@ -82,6 +82,8 @@
   .pct.low { color:var(--dup); }
   .legend span { color:#e8850c; font-weight:700; }
   .sub { color:var(--muted); margin:0 0 20px; }
+  .banner { height:120px; border-radius:12px; border:1px solid var(--line); margin-bottom:10px; display:flex; align-items:flex-end; padding:12px 16px; background-image:linear-gradient(to top, rgba(0,0,0,.6), rgba(0,0,0,.05) 70%), var(--art); background-size:cover; background-position:center 35%; }
+  .banner span { color:#fff; font-size:22px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8); }
   .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
   select, input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
   input { flex:1; min-width:220px; }
@@ -148,6 +150,7 @@
     <div class="wrap" id="title-top"></div>
   </div>
   <div id="view-rankings">
+  <div class="banner" id="banner" hidden><span id="banner-name"></span></div>
   <div class="controls">
     <select id="dungeon" aria-label="Dungeon"></select>
     <input id="search" type="search" placeholder="Filter this list by character, for example Name or Name-realm" aria-label="Filter this list by character">
@@ -524,6 +527,13 @@ async function loadDungeon(id) {
   current = await (await fetch("data/dungeon-" + id + ".json")).json();
   shown = PAGE;
   jumpRank = null;
+  // Banner of the chosen dungeon's artwork, sitting just above the dungeon menu.
+  const info = index.dungeons.find(d => d.id === current.id) || {};
+  $("banner").hidden = !info.art;
+  if (info.art) {
+    $("banner").style.setProperty("--art", 'url("' + info.art + '")');
+    $("banner-name").textContent = info.name || current.name || "";
+  }
   render();
 }
 
