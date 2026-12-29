@@ -34,6 +34,8 @@ def title_report(rated, dungeons, population, official=None):
             "rank": centre + 1,
             "rating": round(title[min(centre, spots - 1)][0], 1),
             "players": len(group),
+            # Lowest and highest rating among the players looked at for this row.
+            "band": [round(group[-1][0], 1), round(group[0][0], 1)],
             "setups": [
                 {"keys": [[lvl, n] for lvl, n in setup], "players": count}
                 for setup, count in setups.most_common(3)

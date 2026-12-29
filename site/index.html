@@ -388,7 +388,11 @@ async function loadTitle() {
     tr.setAttribute("aria-expanded", "false");
     const where = el("td");
     where.append(el("b", null, p.label));
-    tr.append(where, el("td", "num", p.rating.toLocaleString()));
+    const fmt = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const rating = el("td", "num");
+    rating.append(el("b", null, fmt(p.rating)));
+    if (p.band) rating.append(el("span", "note", fmt(p.band[0]) + " \u2013 " + fmt(p.band[1])));
+    tr.append(where, rating);
     for (let i = 0; i < 3; i++) {
       const s = p.setups[i], td = el("td");
       // Sets that fewer than 5% of the players have are left out.
