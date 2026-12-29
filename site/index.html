@@ -45,9 +45,12 @@
   .plan-lead { margin:0 0 12px; font-size:16px; }
   #plan .note { color:var(--muted); font-size:12.5px; }
   .tile.art, .plan-tile { background-image:linear-gradient(color-mix(in srgb, var(--card) 84%, transparent), color-mix(in srgb, var(--card) 92%, transparent)), var(--art, none); background-size:cover; background-position:center 35%; }
-  .plan-tile { position:relative; opacity:.75; }
-  .plan-tile.focus { opacity:1; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
-  .plan-tile .tag { position:absolute; top:10px; right:10px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; }
+  .plan-tile { position:relative; --edge:var(--line); border-color:var(--edge); box-shadow:0 0 0 1px var(--edge); }
+  .plan-tile.easy, .plan-legend .easy { --edge:var(--accent); }
+  .plan-tile.mid, .plan-legend .mid { --edge:#d9a514; }
+  .plan-tile.hard, .plan-legend .hard { --edge:var(--dup); }
+  .plan-legend { font-size:12.5px; color:var(--muted); margin-top:12px; text-align:center; }
+  .plan-legend b { color:var(--edge); }
   .plan-tile .note { display:block; margin-top:3px; }
   .you { margin-left:8px; font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; white-space:nowrap; }
   .pctl { text-shadow:0 0 1px rgba(0,0,0,.6); }
@@ -456,6 +459,11 @@ function planHead(entry, plan) {
   const h = el("h2"), who = el("span", "cname", name);
   if (spec && CLASS_COLORS[spec.class]) who.style.color = CLASS_COLORS[spec.class];
   h.append(who, " ", el("small", null, realmName(realm)), el("span", "rating", one(rating)));
+  if (titleData.cutoff) {
+    const diff = rating - titleData.cutoff;
+    h.append(el("span", "cutdiff " + (diff >= 0 ? "above" : "below"),
+      (diff >= 0 ? "+" : "\u2212") + one(Math.abs(diff)) + (diff >= 0 ? " above " : " below ") + titleData.cut));
+  }
   const head = el("div", "panel-head");
   const close = el("button", null, "Close");
   close.type = "button";
@@ -486,16 +494,18 @@ const easeText = r => r.ease < 0 ? "no timed run yet" : r.ease.toLocaleString() 
 const stepText = r => (r.level === null ? "Time a +" + r.to : "+" + r.level + " \u2192 +" + r.to);
 
 function planTiles(plan) {
-  const grid = el("div", "grid");
-  for (const r of plan.rows) {
-    const tile = el("div", "tile plan-tile" + (r.focus ? " focus" : ""));
+  // Easiest first: the two easiest keys are blue, the two hardest red, the rest yellow.
+  const box = el("div"), grid = el("div", "grid"), last = plan.rows.length - 1;
+  plan.rows.forEach((r, i) => {
+    const tile = el("div", "tile plan-tile " + (i < 2 ? "easy" : i > last - 2 ? "hard" : "mid"));
     if (r.d.art) tile.style.setProperty("--art", 'url("' + r.d.art + '")');
-    tile.append(el("h3", null, r.d.name));
-    if (r.focus) tile.append(el("span", "tag", "Push this"));
-    tile.append(el("div", "key", stepText(r)), el("div", "note", easeText(r)));
+    tile.append(el("h3", null, r.d.name), el("div", "key", stepText(r)), el("div", "note", easeText(r)));
     grid.append(tile);
-  }
-  return grid;
+  });
+  const legend = el("div", "plan-legend");
+  legend.append(el("b", "easy", "Blue"), " = easiest keys to push, ", el("b", "mid", "yellow"), " = middle, ", el("b", "hard", "red"), " = hardest.");
+  box.append(grid, legend);
+  return box;
 }
 // Mark the character's bracket in the table above.
 function markYou(label) {
