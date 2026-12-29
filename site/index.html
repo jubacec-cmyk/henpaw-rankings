@@ -42,7 +42,6 @@
   #plan-form button { margin-top:0; }
   .plan-lead { margin:0 0 12px; font-size:16px; }
   #plan .note { color:var(--muted); font-size:12.5px; }
-  #bracket { margin-top:8px; font:inherit; font-weight:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 8px; cursor:pointer; max-width:100%; }
   .tile.art, .plan-tile { background-image:linear-gradient(color-mix(in srgb, var(--card) 84%, transparent), color-mix(in srgb, var(--card) 92%, transparent)), var(--art, none); background-size:cover; background-position:center 35%; }
   .plan-tile { position:relative; opacity:.75; }
   .plan-tile.focus { opacity:1; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
@@ -151,7 +150,7 @@
     <section class="panel" id="panel" hidden></section>
   </div>
   <div id="view-title" hidden>
-    <h2 class="page"><select id="bracket" aria-label="Breakdown"><option value="title">0.1% Title Breakdown</option><option value="top1">1% Breakdown</option></select></h2>
+    <h2 class="page">0.1% Title Breakdown</h2>
     <p class="sub" id="title-sub">Loading…</p>
     <form id="plan-form">
       <input id="plan-who" type="search" placeholder="Your character: Name or Name-realm" aria-label="Your character" autocomplete="off">
@@ -160,7 +159,7 @@
     <section class="panel" id="plan" hidden></section>
     <div class="wrap">
       <table class="setups">
-        <thead><tr><th id="range-head">Title range</th><th class="num">Scoreband</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
+        <thead><tr><th>Title range</th><th class="num">Scoreband</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
         <tbody id="title-points"></tbody>
       </table>
     </div>
@@ -544,7 +543,6 @@ async function planLookup(text) {
     panel.replaceChildren(el("p", null, found.length + " characters named " + found[0][0] + ". Pick a realm:"), choices);
   }
 }
-document.getElementById("bracket").addEventListener("change", () => { if (titleLoaded) renderTitle(); });
 document.getElementById("plan-form").addEventListener("submit", e => { e.preventDefault(); planLookup(document.getElementById("plan-who").value); });
 
 let titleLoaded = false;
@@ -573,22 +571,11 @@ async function loadTitle() {
     return;
   }
   titleLoaded = true;
-  if (!titleAll.top1) $("bracket").querySelector('option[value="top1"]').remove();
-  renderTitle();
-}
-// The breakdown for the bracket picked in the menu: the 0.1% title or the top 1%.
-function renderTitle() {
-  const top1 = $("bracket").value === "top1" && titleAll.top1;
-  const t = top1
-    ? Object.assign({}, titleAll.top1, { share: "1%", cut: "1% cutoff", who: "top 1% players" })
-    : Object.assign({}, titleAll, { share: "0.1%", cut: "title cutoff", who: "title players", cutoff: index.title_cutoff, levels: index.title_levels });
+  const t = Object.assign({}, titleAll, { share: "0.1%", cut: "title cutoff", who: "title players", cutoff: index.title_cutoff, levels: index.title_levels });
   titleData = t;
-  $("plan").hidden = true;
-  planEntry = null;
-  $("range-head").textContent = top1 ? "1% range" : "Title range";
   const r = t.raiderio;
   $("title-sub").textContent = (r
-    ? (top1 ? "1% cutoff rating " : "Title cutoff rating ") + r.rating.toLocaleString() + " per Raider.IO."
+    ? "Title cutoff rating " + r.rating.toLocaleString() + " per Raider.IO."
     : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top " + t.share + " is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
     " Each row shows the three most common sets of keys among the " + t.points[0].players + " " + t.who + " nearest that point (combinations totaling <5% have been removed). Click a row to see the key levels by dungeon.";

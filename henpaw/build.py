@@ -139,8 +139,10 @@ def main():
         "role": {k: v for k, v in role_seen.items() if k},
     }
 
-    official = store.get_meta(db, f"{args.region}:raiderio_cutoff")
-    report = title_report([r[:4] for r in rated], dungeons, population=len(label), official=official)
+    report = title_report(
+        [r[:4] for r in rated], dungeons, population=len(label),
+        official=store.get_meta(db, f"{args.region}:raiderio_cutoff"),
+    )
     index["title_slots"] = report["spots"]
     # Raider.IO cutoff when available, else this site's own estimate.
     index["title_cutoff"] = (report.get("raiderio") or {}).get("rating") or report["cutoff_rating"]
@@ -156,29 +158,15 @@ def main():
     }
     # How hard each dungeon is: unique characters whose best timed key is at the
     # usual title level or higher, and one level above that.
-    def difficulty(levels):
-        base = Counter(levels.values()).most_common(1)[0][0]
-        counts = {str(d): [0, 0] for d, _, _ in dungeons}
-        for entry in characters.values():
-            for d, best in entry[2].items():
-                if best[0] >= base:
-                    counts[d][0] += 1
-                if best[0] > base:
-                    counts[d][1] += 1
-        return {"levels": [base, base + 1], "dungeons": counts}
-
-    report["difficulty"] = difficulty(index["title_levels"])
-    # The same breakdown for the top 1% of characters.
-    top1 = title_report([r[:4] for r in rated], dungeons, population=len(label),
-                        official=(official or {}).get("top1"), share=0.01)
-    del top1["top_player"]
-    top1["cutoff"] = (top1.get("raiderio") or {}).get("rating") or top1["cutoff_rating"]
-    top1["levels"] = {
-        d: max(levels, key=lambda lv: lv[1])[0]
-        for d, levels in top1["points"][-1]["dungeons"].items()
-    }
-    top1["difficulty"] = difficulty(top1["levels"])
-    report["top1"] = top1
+    base = Counter(index["title_levels"].values()).most_common(1)[0][0]
+    counts = {str(d): [0, 0] for d, _, _ in dungeons}
+    for entry in characters.values():
+        for d, best in entry[2].items():
+            if best[0] >= base:
+                counts[d][0] += 1
+            if best[0] > base:
+                counts[d][1] += 1
+    report["difficulty"] = {"levels": [base, base + 1], "dungeons": counts}
     with open(os.path.join(args.out, "title.json"), "w") as f:
         json.dump(report, f, separators=(",", ":"), ensure_ascii=False)
     print(f"title: {report['spots']} spots, cutoff {report['cutoff_rating']}")
