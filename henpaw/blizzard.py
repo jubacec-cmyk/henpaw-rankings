@@ -1,5 +1,6 @@
 """Minimal Blizzard Game Data API client (standard library only)."""
 import base64
+import http.client
 import json
 import os
 import time
@@ -63,8 +64,9 @@ class BlizzardClient:
                     self._token = None
                 elif err.code not in (429, 500, 502, 503, 504):
                     raise
-            except (urllib.error.URLError, TimeoutError):
-                pass
+            except (urllib.error.URLError, TimeoutError, ConnectionError,
+                    http.client.HTTPException, json.JSONDecodeError):
+                pass  # dropped or cut-off response: try again
             if attempt == retries - 1:
                 raise RuntimeError(f"giving up on {path}")
             time.sleep(delay)
