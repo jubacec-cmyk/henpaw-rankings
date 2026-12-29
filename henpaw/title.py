@@ -4,7 +4,7 @@ from collections import Counter
 
 
 TITLE_SHARE = 0.001
-WINDOW_SHARE = 0.05   # each percentile point looks at this share of title players
+WINDOW = 30   # each row looks at this many title players nearest its point
 
 
 def title_report(rated, dungeons, population, official=None):
@@ -16,7 +16,7 @@ def title_report(rated, dungeons, population, official=None):
         spots = max(1, min(int(official["slots"]), len(rated)))
         population = official["population"]
     title = rated[:spots]
-    window = max(5, round(spots * WINDOW_SHARE))
+    window = min(WINDOW, spots)
 
     def describe(label, note, centre):
         lo = max(0, min(centre - window // 2, spots - window))
@@ -47,6 +47,7 @@ def title_report(rated, dungeons, population, official=None):
         }
 
     points = [
+        describe("Highest keys", "the top-rated players in the region", 0),
         describe("75th percentile", "three quarters of the way up from the cutoff", round(spots * 0.25)),
         describe("50th percentile", "the middle of title range", round(spots * 0.5)),
         describe("25th percentile", "a quarter of the way up from the cutoff", round(spots * 0.75)),
