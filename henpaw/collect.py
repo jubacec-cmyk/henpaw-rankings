@@ -115,13 +115,21 @@ def main():
                 dungeons[lb["id"]] = lb["name"]
             break
     timers = {}
+    art = {}
     for dungeon_id, name in dungeons.items():
         detail = api.get(f"/data/wow/mythic-keystone/dungeon/{dungeon_id}") or {}
         upgrades = detail.get("keystone_upgrades") or []
         timer = max((u["qualifying_duration"] for u in upgrades), default=None)
         timers[dungeon_id] = timer
+        # Official artwork for the dungeon, used as a faint backdrop on the site.
+        instance = (detail.get("dungeon") or {}).get("id")
+        media = (api.get(f"/data/wow/media/journal-instance/{instance}", namespace="static")
+                 if instance else None) or {}
+        art[str(dungeon_id)] = next(
+            (x["value"] for x in media.get("assets", []) if x.get("key") == "tile"), None)
         db.execute("INSERT OR REPLACE INTO dungeons VALUES (?,?,?)",
                    (dungeon_id, name, timer))
+    store.set_meta(db, "dungeon_art", art)
     db.commit()
 
     jobs = [(r, d, p) for p in periods for d in dungeons for r in realms]

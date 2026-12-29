@@ -41,6 +41,7 @@ def main():
         "SELECT dungeon_id, name, timer_ms FROM dungeons ORDER BY name"
     ).fetchall()
     dungeon_ids = [d[0] for d in dungeons]
+    art = store.get_meta(db, "dungeon_art", {})
 
     def sightings():
         for completed, members in db.execute(
@@ -76,6 +77,7 @@ def main():
         published[dungeon_id] = kept[: args.top]
         index["dungeons"].append({
             "id": dungeon_id, "name": name, "timer_ms": timer_ms,
+            "art": art.get(str(dungeon_id)),
             "timed_runs": len(ranked), "kept_runs": len(kept),
         })
         print(f"{name}: {len(ranked)} timed runs, {len(kept)} after dedup")
