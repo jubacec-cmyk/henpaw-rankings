@@ -409,7 +409,7 @@ async function lookup(text) {
 
 // ---- "What should I push next?" readout on the title page ----
 let titleData = null, planEntry = null;
-const WCL_COLORS = { "100th percentile": "#e5cc80", "75th percentile": "#a335ee", "50th percentile": "#0070ff", "25th percentile": "#1eff00" };
+const WCL_COLORS = { "100th percentile": "#e5cc80", "75th percentile": "#a335ee", "50th percentile": "#0070ff", "25th percentile": "#19c800" };
 const runScore = (level, ms, timer) => 185 + 15 * level + 15 * Math.min(Math.max((timer - ms) / timer, 0), 0.4) / 0.4;
 const one = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
