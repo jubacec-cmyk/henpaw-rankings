@@ -42,6 +42,7 @@
   #plan-form button { margin-top:0; }
   .plan-lead { margin:0 0 12px; font-size:16px; }
   #plan .note { color:var(--muted); font-size:12.5px; }
+  #bracket { margin-top:8px; font:inherit; font-weight:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 8px; cursor:pointer; max-width:100%; }
   .tile.art, .plan-tile { background-image:linear-gradient(color-mix(in srgb, var(--card) 84%, transparent), color-mix(in srgb, var(--card) 92%, transparent)), var(--art, none); background-size:cover; background-position:center 35%; }
   .plan-tile { position:relative; opacity:.75; }
   .plan-tile.focus { opacity:1; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
@@ -132,9 +133,9 @@
 <main>
   <div class="top">
     <div>
-      <h1><a class="home" href="#rankings">Henpaw Rankings</a>
+      <h1><a class="home" href="#title">Henpaw Rankings</a>
         <a class="glass" href="#lookup" title="Look up a character" aria-label="Look up a character"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></a>
-        <a class="glass" href="#title" title="0.1% title breakdown" aria-label="0.1% title breakdown"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V5M17 20v-10" stroke-width="3"/></svg></a>
+        <a class="glass" href="#rankings" title="Run rankings" aria-label="Run rankings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/></svg></a>
       </h1>
       <p class="sub" id="sub">Mythic+ leaderboards with repeat runs removed. A run is listed only if it is the best run in that dungeon for at least one of its players.</p>
     </div>
@@ -150,8 +151,7 @@
     <section class="panel" id="panel" hidden></section>
   </div>
   <div id="view-title" hidden>
-    <p><a href="#rankings">&larr; Back to the rankings</a></p>
-    <h2 class="page">0.1% Title Breakdown</h2>
+    <h2 class="page"><select id="bracket" aria-label="Breakdown"><option value="title">0.1% Title Breakdown</option><option value="top1">1% Breakdown</option></select></h2>
     <p class="sub" id="title-sub">Loading…</p>
     <form id="plan-form">
       <input id="plan-who" type="search" placeholder="Your character: Name or Name-realm" aria-label="Your character" autocomplete="off">
@@ -160,7 +160,7 @@
     <section class="panel" id="plan" hidden></section>
     <div class="wrap">
       <table class="setups">
-        <thead><tr><th>Title range</th><th class="num">Scoreband</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
+        <thead><tr><th id="range-head">Title range</th><th class="num">Scoreband</th><th>Most common keys</th><th>2nd most common</th><th>3rd most common</th><th></th></tr></thead>
         <tbody id="title-points"></tbody>
       </table>
     </div>
@@ -418,12 +418,12 @@ function computePlan(entry) {
   const [, , best, rating, , rank] = entry;
   // Exact place within title range: 100 for the top-rated player, falling to 0 at the last title slot.
   const spots = titleData.spots;
-  const pct = rank && spots && rank <= spots && (!index.title_cutoff || rating >= index.title_cutoff)
+  const pct = rank && spots && rank <= spots && (!titleData.cutoff || rating >= titleData.cutoff)
     ? Math.floor(100 * (1 - (rank - 1) / spots)) : null;
   // Brackets from the cutoff upward, each with the rating needed to enter it.
   const steps = [...titleData.points].reverse().map(p => ({
     label: p.label, point: p,
-    rating: /cutoff/i.test(p.label) && index.title_cutoff ? index.title_cutoff : p.rating,
+    rating: /cutoff/i.test(p.label) && titleData.cutoff ? titleData.cutoff : p.rating,
   }));
   const next = steps.find(s => s.rating > rating) || null;
   const here = [...steps].reverse().find(s => s.rating <= rating) || null;
@@ -432,7 +432,7 @@ function computePlan(entry) {
     const b = best[d.id];
     const usual = [...(target.point.dungeons[d.id] || [])].sort((x, y) => y[1] - x[1])[0];
     if (!b) {
-      const level = (index.title_levels || {})[d.id] || (usual ? usual[0] : 2);
+      const level = (titleData.levels || {})[d.id] || (usual ? usual[0] : 2);
       return { d, level: null, to: level, gain: 185 + 15 * level, ease: -1, usual: usual ? usual[0] : null };
     }
     const cur = d.timer_ms ? runScore(b[0], b[1], d.timer_ms) : 185 + 15 * b[0];
@@ -462,7 +462,7 @@ function planHead(entry, plan) {
   head.append(h, close);
   const lead = el("p", "plan-lead");
   const mark = label => {
-    const text = label.toLowerCase().replace("cutoff", "title cutoff");
+    const text = label.toLowerCase().replace("cutoff", titleData.cut);
     if (!WCL_COLORS[label]) return text;
     const span = el("b", "pctl", text);
     span.style.color = WCL_COLORS[label];
@@ -474,8 +474,8 @@ function planHead(entry, plan) {
     const color = wclColor(n);
     if (color) span.style.color = color;
     lead.append("You are in the ", span, ".");
-  } else if (plan.here) lead.append("You are just above the title cutoff.");
-  else lead.append("You are below the title cutoff.");
+  } else if (plan.here) lead.append("You are just above the " + titleData.cut + ".");
+  else lead.append("You are below the " + titleData.cut + ".");
   if (plan.next) lead.append(" You need " + one(plan.need) + " more rating to reach the ", mark(plan.next.label), " at " + one(plan.next.rating) + ".");
   else lead.append(" That is the top bracket, so there is no next step to plan.");
   box.append(head, lead);
@@ -544,6 +544,7 @@ async function planLookup(text) {
     panel.replaceChildren(el("p", null, found.length + " characters named " + found[0][0] + ". Pick a realm:"), choices);
   }
 }
+document.getElementById("bracket").addEventListener("change", () => { if (titleLoaded) renderTitle(); });
 document.getElementById("plan-form").addEventListener("submit", e => { e.preventDefault(); planLookup(document.getElementById("plan-who").value); });
 
 let titleLoaded = false;
@@ -562,23 +563,35 @@ function setupCell(td, s, p) {
   td.append(row, el("span", "note", pct + "% of players here"));
 }
 
+let titleAll = null;
 async function loadTitle() {
   if (titleLoaded) return;
-  let t;
   try {
-    t = await (await fetch("data/title.json")).json();
+    titleAll = await (await fetch("data/title.json")).json();
   } catch (e) {
-    $("title-sub").textContent = "The title breakdown is not available right now.";
+    $("title-sub").textContent = "The breakdown is not available right now.";
     return;
   }
   titleLoaded = true;
+  if (!titleAll.top1) $("bracket").querySelector('option[value="top1"]').remove();
+  renderTitle();
+}
+// The breakdown for the bracket picked in the menu: the 0.1% title or the top 1%.
+function renderTitle() {
+  const top1 = $("bracket").value === "top1" && titleAll.top1;
+  const t = top1
+    ? Object.assign({}, titleAll.top1, { share: "1%", cut: "1% cutoff", who: "top 1% players" })
+    : Object.assign({}, titleAll, { share: "0.1%", cut: "title cutoff", who: "title players", cutoff: index.title_cutoff, levels: index.title_levels });
   titleData = t;
+  $("plan").hidden = true;
+  planEntry = null;
+  $("range-head").textContent = top1 ? "1% range" : "Title range";
   const r = t.raiderio;
   $("title-sub").textContent = (r
-    ? "Title cutoff rating " + r.rating.toLocaleString() + " per Raider.IO."
-    : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
+    ? (top1 ? "1% cutoff rating " : "Title cutoff rating ") + r.rating.toLocaleString() + " per Raider.IO."
+    : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top " + t.share + " is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
-    " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point (combinations totaling <5% have been removed). Click a row to see the key levels by dungeon.";
+    " Each row shows the three most common sets of keys among the " + t.points[0].players + " " + t.who + " nearest that point (combinations totaling <5% have been removed). Click a row to see the key levels by dungeon.";
   const body = $("title-points");
   body.replaceChildren();
   for (const p of t.points) {
@@ -678,7 +691,7 @@ async function loadTitle() {
         bar.firstChild.append(fill);
         return bar;
       };
-      const run = t.top_runs[d.id];
+      const run = titleAll.top_runs[d.id];
       tr.append(el("td", "num", String(i + 1)), name, barCell(1), barCell(0), el("td", "num", run ? "+" + run[0] : "\u2014"));
       dbody.append(tr);
     });
@@ -711,7 +724,7 @@ function sizeBackdrop() {
 window.addEventListener("resize", sizeBackdrop);
 
 function route() {
-  const view = location.hash === "#lookup" ? "lookup" : location.hash === "#title" ? "title" : "rankings";
+  const view = location.hash === "#lookup" ? "lookup" : location.hash === "#rankings" ? "rankings" : "title";
   $("view-lookup").hidden = view !== "lookup";
   $("view-title").hidden = view !== "title";
   $("view-rankings").hidden = view !== "rankings";

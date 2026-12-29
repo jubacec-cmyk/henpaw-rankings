@@ -1,4 +1,4 @@
-"""Estimate the 0.1% title cutoff and describe the keys behind it."""
+"""Estimate the 0.1% title cutoff (or another top share) and describe the keys behind it."""
 import math
 from collections import Counter
 
@@ -7,11 +7,11 @@ TITLE_SHARE = 0.001
 WINDOW = 30   # each row looks at this many title players nearest its point
 
 
-def title_report(rated, dungeons, population, official=None):
+def title_report(rated, dungeons, population, official=None, share=TITLE_SHARE):
     """rated: [(rating, name, realm, {dungeon_id(str): [level, ms, ...]})], best first.
     dungeons: list of (dungeon_id, name, timer_ms). population: characters seen.
     """
-    spots = max(1, math.ceil(population * TITLE_SHARE))
+    spots = max(1, min(math.ceil(population * share), len(rated)))
     if official:  # Raider.IO sees more characters than the leaderboards do
         spots = max(1, min(int(official["slots"]), len(rated)))
         population = official["population"]

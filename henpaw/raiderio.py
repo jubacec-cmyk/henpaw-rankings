@@ -36,13 +36,20 @@ def title_cutoff(region, blizzard_season_id):
         if not slug:
             return None
         cutoffs = _get("season-cutoffs", season=slug, region=region)["cutoffs"]
-        top = cutoffs["p999"]["all"]
-        return {
-            "slots": top["quantilePopulationCount"],
-            "population": top["totalPopulationCount"],
-            "rating": top["quantileMinValue"],
-            "updated": cutoffs.get("updatedAt"),
-        }
+        def figures(key):
+            top = cutoffs[key]["all"]
+            return {
+                "slots": top["quantilePopulationCount"],
+                "population": top["totalPopulationCount"],
+                "rating": top["quantileMinValue"],
+                "updated": cutoffs.get("updatedAt"),
+            }
+        result = figures("p999")
+        try:  # the top 1% bracket, shown as a second breakdown
+            result["top1"] = figures("p990")
+        except Exception:
+            pass
+        return result
     except Exception as err:  # never let this break the collection
         print(f"Raider.IO cutoff unavailable: {err}")
         return None
