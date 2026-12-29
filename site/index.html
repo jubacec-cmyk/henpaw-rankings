@@ -203,7 +203,9 @@ function render() {
     );
     const group = el("td");
     const roleOf = m => ROLES.indexOf((index.specs[m.spec] || {}).role);
-    const ordered = r.members.map((m, i) => [roleOf(m) < 0 ? ROLES.length : roleOf(m), i, m]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    // Within a role, always the same order: class A to Z, then spec, then name.
+    const classKey = m => { const sp = index.specs[m.spec]; return (sp ? sp.class + " " + sp.name : "~") + " " + (m.name || ""); };
+    const ordered = r.members.map((m, i) => [roleOf(m) < 0 ? ROLES.length : roleOf(m), i, m]).sort((a, b) => a[0] - b[0] || classKey(a[2]).localeCompare(classKey(b[2])) || a[1] - b[1]);
     // Top row: tank then healer. Bottom row: damage. Fixed columns so the icons line up down the page.
     const grid = el("div", "group");
     const used = new Set();
