@@ -88,6 +88,9 @@
   th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   tr:last-child td { border-bottom:0; }
+  td.rank { position:relative; cursor:help; }
+  td.rank:hover::after, td.rank:focus::after { content:attr(data-tip); position:absolute; left:100%; top:6px; z-index:5; white-space:nowrap; background:var(--text); color:var(--bg); font-size:12.5px; font-weight:600; padding:3px 9px; border-radius:6px; }
+  td.rank:focus { outline:none; }
   .group { display:grid; grid-template-columns:repeat(3, 190px); gap:4px 14px; }
   .member { display:flex; align-items:center; gap:5px; min-width:0; }
   .member .icon { width:18px; height:18px; border-radius:3px; flex:none; }
@@ -145,8 +148,7 @@
   <div class="wrap">
     <table>
       <thead><tr>
-        <th class="num" title="Rank after repeat runs are removed">Rank</th>
-        <th class="num" title="Rank among all timed runs">Raw rank</th>
+        <th class="num" title="Rank after repeat runs are removed. Hover over a rank to see its raw rank among all timed runs.">Rank</th>
         <th class="num">Key</th>
         <th class="num">Time</th>
         <th>Group (green = best run, red = they have a better run)</th>
@@ -192,11 +194,12 @@ function render() {
   for (const r of runs.slice(0, shown)) {
     const tr = el("tr");
     tr.append(
-      el("td", "num", "#" + r.rank),
-      el("td", "num", "#" + r.overall),
+      el("td", "num rank", "#" + r.rank),
       el("td", "num", "+" + r.level),
       el("td", "num", clock(r.ms)),
     );
+    tr.firstChild.dataset.tip = "Raw rank #" + r.overall;
+    tr.firstChild.tabIndex = 0;
     const group = el("td");
     const roleOf = m => ROLES.indexOf((index.specs[m.spec] || {}).role);
     // Within a role, always the same order: class A to Z, then spec, then name.
@@ -230,7 +233,7 @@ function render() {
   }
   if (!runs.length) {
     const tr = el("tr"), td = el("td", null, q ? "No runs match that character in the published list." : "No runs yet.");
-    td.colSpan = 5; tr.append(td); body.append(tr);
+    td.colSpan = 4; tr.append(td); body.append(tr);
   }
   $("more").hidden = runs.length <= shown;
   const info = index.dungeons.find(d => d.id === current.id);
