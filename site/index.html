@@ -375,7 +375,7 @@ async function loadTitle() {
   titleLoaded = true;
   const r = t.raiderio;
   $("title-sub").textContent = (r
-    ? "Title cutoff rating " + r.rating.toLocaleString() + ", per Raider.IO."
+    ? "Title cutoff rating " + r.rating.toLocaleString() + " per Raider.IO."
     : "Estimated cutoff rating " + t.cutoff_rating.toLocaleString() + ". The top 0.1% is " + t.spots.toLocaleString() +
       " of the " + t.population.toLocaleString() + " US characters seen this season. This is an estimate, not an official cutoff.") +
     " Each row shows the three most common sets of keys among the " + t.points[0].players + " title players nearest that point (combinations totaling <5% have been removed). Click a row to see the key levels by dungeon.";
