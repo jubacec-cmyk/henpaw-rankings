@@ -388,7 +388,7 @@ async function loadTitle() {
     tr.setAttribute("role", "button");
     tr.setAttribute("aria-expanded", "false");
     const where = el("td");
-    where.append(el("b", null, (/percentile/i.test(p.label) ? "~" : "") + p.label));
+    where.append(el("b", null, "~" + p.label));
     const fmt = n => n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const rating = el("td", "num");
     rating.append(el("b", "nowrap", p.band ? fmt(p.band[0]) + " \u2013 " + fmt(p.band[1]) : fmt(p.rating)));
